@@ -14,68 +14,89 @@ class DashboardController extends Controller
         // Revalida o ambiente mesmo se o cache de rotas tiver sido gerado localmente.
         abort_unless(app()->environment('local'), 404);
 
-        $scope = ['scope_id' => 'mock-group'];
-        $history = $provider->fetch('get_dashboard', $scope);
-        $months = collect($history->payload['data'])->pluck('period.month')->unique()->sortDesc()
+        $units = $provider->fetch('get_units');
+        $unitNames = array_column($units->payload['data'] ?? [], 'name', 'id');
+        $requestedUnit = $request->query('unit_id');
+        $invalidUnit = $requestedUnit !== null && $requestedUnit !== ''
+            && (! is_string($requestedUnit) || ! array_key_exists($requestedUnit, $unitNames));
+        $unitId = $invalidUnit || $requestedUnit === '' ? null : $requestedUnit;
+        $unitFilters = $unitId === null ? [] : ['unit_id' => $unitId];
+        $scope = ['scope_id' => $unitId ?? 'mock-group'];
+
+        // O calendário do grupo mantém a competência selecionável mesmo se a unidade não tiver dados no mês.
+        $groupHistory = $provider->fetch('get_dashboard', ['scope_id' => 'mock-group']);
+        $months = collect($groupHistory->payload['data'])->pluck('period.month')->unique()->sortDesc()
             ->mapWithKeys(fn (string $month) => [$month => substr($month, 5).'/'.substr($month, 0, 4)])->all();
         $requestedMonth = $request->query('month');
         $invalidMonth = $request->query->has('month')
             && (! is_string($requestedMonth) || ! array_key_exists($requestedMonth, $months));
         $month = $invalidMonth ? null : ($requestedMonth ?? array_key_first($months));
+        $unitNotice = $units->status >= 400 ? 'Unidades indisponíveis. '.$this->sourceNotice($units->payload) : null;
+        if (($units->payload['meta']['coverage'] ?? null) === 'partial') {
+            $unitNotice = 'Cobertura parcial no catálogo de unidades.';
+        }
         $selection = [
             'months' => $months,
             'selectedMonth' => $month,
-            'monthError' => $invalidMonth && $history->status === 200 ? 'Selecione uma competência disponível.' : null,
+            'unitOptions' => $unitNames,
+            'selectedUnit' => $unitId,
+            'scopeLabel' => $invalidUnit ? 'Unidade indisponível' : ($unitNames[$unitId] ?? 'Visão consolidada'),
+            'monthError' => $invalidMonth && $groupHistory->status === 200 ? 'Selecione uma competência disponível.' : null,
+            'unitError' => $invalidUnit && $units->status === 200 ? 'Selecione uma unidade disponível.' : null,
+            'filterNotice' => $unitNotice,
         ];
-        if ($month === null || $history->status >= 400) {
-            $envelope = $invalidMonth && $months ? ['data' => [], 'errors' => []] : $history->payload;
-            $data = $this->dashboardData(null, $envelope, $envelope, []);
+        if ($month === null || $invalidUnit || $groupHistory->status >= 400) {
+            $status = max($groupHistory->status, $units->status);
+            $envelope = $groupHistory->status >= 400
+                ? $groupHistory->payload
+                : ['data' => [], 'errors' => []];
+            if ($status < 400 && ($selection['monthError'] || $selection['unitError'])) {
+                $status = 422;
+            }
+            $data = $this->dashboardData(null, $envelope, $envelope, [], $unitId);
 
-            return response()->view('admin.dashboard', $data + $selection, $selection['monthError'] ? 422 : $history->status);
+            return response()->view('admin.dashboard', $data + $selection, $status);
         }
 
+        $history = $unitId === null ? $groupHistory : $provider->fetch('get_dashboard', $scope);
         $indicators = $provider->fetch('get_indicators', $scope + ['month' => $month]);
         // get_insights aceita apenas unit_id e client_id. O período vem em cada linha.
-        $insights = $provider->fetch('get_insights');
+        $insights = $provider->fetch('get_insights', $unitFilters);
         $trendPayload = $insights->payload;
         if (is_array($trendPayload['data'])) {
             $trendPayload['data'] = array_filter($trendPayload['data'], fn (array $row) => $row['period']['month'] === $month
                 && in_array($row['type'], ['growth', 'decline'], true));
         }
-        $units = $provider->fetch('get_units');
-        $professionals = $provider->fetch('get_professionals');
+        $professionals = $provider->fetch('get_professionals', $unitFilters);
         $monthly = $provider->fetch('get_dashboard', ['month' => $month]);
-        $unitNames = array_column($units->payload['data'] ?? [], 'name', 'id');
-        $data = $this->dashboardData($month, $indicators->payload, $trendPayload, $unitNames);
-        if ($units->status >= 400) {
-            $data['trendNotice'] .= ' Nomes das unidades indisponíveis. '.$this->sourceNotice($units->payload);
-        }
+        $data = $this->dashboardData($month, $indicators->payload, $trendPayload, $unitNames, $unitId);
         $data['analytics'] = DashboardAnalytics::prepare($month, $history->payload, $monthly->payload, $unitNames,
-            $professionals->payload['data'] ?? [], $indicators->payload);
+            $professionals->payload['data'] ?? [], $indicators->payload, $unitId);
         $data['analyticsNotices'] = array_unique(array_filter(array_map($this->sourceNotice(...), [
-            $history->payload, $monthly->payload, $units->payload, $professionals->payload,
+            $groupHistory->payload, $history->payload, $monthly->payload, $professionals->payload,
         ])));
 
         return response()->view('admin.dashboard', $data + $selection,
-            max($indicators->status, $insights->status, $units->status, $professionals->status, $monthly->status));
+            max($history->status, $indicators->status, $insights->status, $units->status, $professionals->status, $monthly->status));
     }
 
     /**
-     * Organiza os envelopes de get_indicators (grupo) e get_insights (unidades)
-     * para a mesma competência.
+     * Organiza os envelopes de indicadores e insights para o recorte escolhido.
      */
-    private function dashboardData(?string $month, array $indicators, array $insights, array $unitNames): array
+    private function dashboardData(?string $month, array $indicators, array $insights, array $unitNames, ?string $unitId): array
     {
         $definitions = [
-            'I007' => ['Faturamento bruto total', 'Cobranças brutas das unidades do grupo na mesma competência.'],
+            ($unitId === null ? 'I007' : 'I006') => ['Faturamento bruto total', $unitId === null
+                ? 'Cobranças brutas das unidades do grupo na mesma competência.'
+                : 'Cobranças brutas da unidade no período.'],
             'I021' => ['Ticket médio por cliente', 'Receita líquida de descontos por cliente atendido no período.'],
             'I040' => ['Atendimentos concluídos', 'Quantidade de visitas realizadas no período.'],
-            'I017' => ['Despesas', 'Despesas das unidades no período.'],
+            'I017' => ['Despesas', $unitId === null ? 'Despesas das unidades no período.' : 'Despesas da unidade no período.'],
             'I018' => ['Comissões', 'Lançamentos de comissão elegíveis no período.'],
         ];
 
         $rows = collect($indicators['data'] ?? [])
-            ->where('scope_id', 'mock-group')
+            ->where('scope_id', $unitId ?? 'mock-group')
             ->where('period.month', $month)
             ->keyBy('indicator_id');
 

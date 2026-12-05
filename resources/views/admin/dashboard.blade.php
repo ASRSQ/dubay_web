@@ -27,22 +27,36 @@
     <main id="conteudo" class="mx-auto max-w-[100rem] px-5 pt-8 pb-12 sm:px-8 sm:pt-12 lg:px-10 xl:px-14">
         <header class="flex flex-wrap items-end justify-between gap-4 border-b border-[#30475b] pb-6">
             <div>
-                <p class="mb-2 text-xs font-semibold tracking-[0.16em] text-[#edc88e] uppercase">Gestão do grupo</p>
+                <p class="mb-2 text-xs font-semibold tracking-[0.16em] text-[#edc88e] uppercase" id="dashboard-scope">{{ $scopeLabel }}</p>
                 <h1 class="font-serif text-4xl leading-tight sm:text-5xl">Painel administrativo</h1>
             </div>
             @if ($months)
-                <form action="{{ route('admin.dashboard') }}" method="get" class="w-full sm:w-auto">
-                    <label for="month" class="mb-1.5 block text-sm font-medium text-[#c4d2dd]">Competência</label>
-                    <div class="flex gap-2">
+                <form action="{{ route('admin.dashboard') }}" method="get" class="grid w-full items-end gap-3 sm:w-auto sm:grid-cols-[minmax(8rem,1fr)_minmax(11rem,1fr)_auto]">
+                    <div class="min-w-0">
+                        <label for="month" class="mb-1.5 block text-sm font-medium text-[#c4d2dd]">Competência</label>
                         <select id="month" name="month" required
                             @if ($monthError) aria-invalid="true" aria-describedby="month-error" @endif
-                            class="min-h-11 min-w-0 flex-1 rounded-lg border border-[#53697b] bg-[#162638] px-3 text-sm tabular-nums text-white focus-visible:outline-[#edc88e] sm:min-w-32">
+                            class="min-h-11 w-full rounded-lg border border-[#53697b] bg-[#162638] px-3 text-sm tabular-nums text-white focus-visible:outline-[#edc88e]">
                             <option value="" disabled @selected($selectedMonth === null)>Selecione mês e ano</option>
                             @foreach ($months as $key => $label)
                                 <option value="{{ $key }}" @selected($key === $selectedMonth)>{{ $label }}</option>
                             @endforeach
                         </select>
-                        <button class="min-h-11 rounded-lg bg-[#edc88e] px-4 text-sm font-semibold text-[#0b1420] hover:bg-[#f6d9a9] focus-visible:outline-offset-4 focus-visible:outline-[#edc88e]">Aplicar</button>
+                    </div>
+                    <div class="min-w-0">
+                        <label for="unit_id" class="mb-1.5 block text-sm font-medium text-[#c4d2dd]">Unidade</label>
+                        <select id="unit_id" name="unit_id"
+                            @if ($unitError) aria-invalid="true" aria-describedby="unit-error" @endif
+                            class="min-h-11 w-full rounded-lg border border-[#53697b] bg-[#162638] px-3 text-sm text-white focus-visible:outline-[#edc88e]">
+                            <option value="" @selected($selectedUnit === null)>Todas as unidades</option>
+                            @foreach ($unitOptions as $id => $label)
+                                <option value="{{ $id }}" @selected($id === $selectedUnit)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="submit" class="min-h-11 rounded-lg bg-[#edc88e] px-4 text-sm font-semibold text-[#0b1420] hover:bg-[#f6d9a9] focus-visible:outline-offset-4 focus-visible:outline-[#edc88e]">Aplicar</button>
+                        <a href="{{ route('admin.dashboard') }}" class="inline-flex min-h-11 items-center rounded-lg border border-[#53697b] px-3 text-sm font-medium text-[#c4d2dd] hover:text-white focus-visible:outline-[#edc88e]">Limpar filtros</a>
                     </div>
                 </form>
             @else
@@ -51,11 +65,17 @@
             @if ($monthError)
                 <p id="month-error" role="alert" class="w-full text-sm text-[#ffb0aa]">{{ $monthError }}</p>
             @endif
+            @if ($unitError)
+                <p id="unit-error" role="alert" class="w-full text-sm text-[#ffb0aa]">{{ $unitError }}</p>
+            @endif
+            @if ($filterNotice)
+                <p role="alert" class="w-full text-sm text-[#ffb0aa]">{{ $filterNotice }}</p>
+            @endif
         </header>
 
         <section id="indicadores" aria-labelledby="titulo-indicadores" class="mt-8 scroll-mt-5">
             <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
-                <h2 id="titulo-indicadores" class="text-xl font-semibold">Indicadores do grupo</h2>
+                <h2 id="titulo-indicadores" class="text-xl font-semibold">Indicadores {{ $selectedUnit === null ? 'do grupo' : 'da unidade' }}</h2>
                 @if ($indicatorNotice)
                     <p class="text-sm text-[#abc0ce]">{{ $indicatorNotice }}</p>
                 @endif
@@ -71,6 +91,7 @@
                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
                                 stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 {{ $loop->first ? 'text-[#edc88e]' : 'text-[#9eb8cd]' }}">
                                 @switch($card['id'])
+                                    @case('I006')
                                     @case('I007')
                                         <path d="M3 4v16h18M8 15v-3m5 3V8m5 7V5"/>
                                         @break

@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 final class DashboardAnalytics
 {
-    public static function prepare(string $month, array $history, array $monthly, array $units, array $professionals, array $indicators): array
+    public static function prepare(string $month, array $history, array $monthly, array $units, array $professionals, array $indicators, ?string $unitId = null): array
     {
         $series = collect($history['data'])->where('period.month', '<=', $month)->sortBy('period.month')->keyBy('period.month');
         $selected = $series->get($month);
@@ -43,9 +43,11 @@ final class DashboardAnalytics
             return $row + ['position' => $row['cents'] === null ? null : $position];
         })->all();
 
-        $targets = [self::target('Grupo', $historyComplete ? $selected : null)];
-        foreach ($units as $id => $label) {
-            $targets[] = self::target($label, $monthlyComplete ? $byScope->get($id) : null);
+        $targets = [self::target($units[$unitId] ?? 'Grupo', $historyComplete ? $selected : null)];
+        if ($unitId === null) {
+            foreach ($units as $id => $label) {
+                $targets[] = self::target($label, $monthlyComplete ? $byScope->get($id) : null);
+            }
         }
 
         return [

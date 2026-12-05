@@ -2,9 +2,9 @@
     $money = fn (?int $cents) => $cents === null ? 'Indisponível' : 'R$ '.number_format($cents / 100, 2, ',', '.');
     $percentage = fn ($value) => number_format($value, 2, ',', '.').'%';
     $charts = [
-        ['id' => 'faturamento-mensal', 'title' => 'Evolução do faturamento bruto', 'detail' => 'Grupo · histórico até '.$month, 'type' => 'line', 'rows' => $analytics['timeline']],
-        ['id' => 'faturamento-unidades', 'title' => 'Faturamento bruto por unidade', 'detail' => 'Competência '.$month, 'type' => 'bar', 'rows' => $analytics['comparison']],
-        ['id' => 'composicao-receitas', 'title' => 'Composição das receitas', 'detail' => 'Grupo · quatro motores de receita', 'type' => 'doughnut', 'rows' => $analytics['composition']['items']],
+        ['id' => 'faturamento-mensal', 'title' => 'Evolução do faturamento bruto', 'detail' => $scopeLabel.' · histórico até '.$month, 'type' => 'line', 'rows' => $analytics['timeline']],
+        ['id' => 'faturamento-unidades', 'title' => 'Comparativo geral entre unidades', 'detail' => 'Grupo · faturamento bruto na competência '.$month, 'type' => 'bar', 'rows' => $analytics['comparison']],
+        ['id' => 'composicao-receitas', 'title' => 'Composição das receitas', 'detail' => $scopeLabel.' · quatro motores de receita', 'type' => 'doughnut', 'rows' => $analytics['composition']['items']],
     ];
 @endphp
 

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Admin\DashboardAnalytics;
 use App\Services\DubayApi\DubayDataProvider;
+use App\Services\DubayApi\DubayResult;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
@@ -127,5 +128,79 @@ class DashboardAnalyticsTest extends TestCase
         $data = DashboardAnalytics::prepare($month, $history, $monthly, $units, $professionals, $mix);
         $this->assertSame([null], array_column($data['timeline'], 'cents'));
         $this->assertStringContainsString('parcial', $data['composition']['notice']);
+    }
+
+    public function test_each_unit_and_month_filter_update_the_whole_dashboard_except_group_comparison(): void
+    {
+        $provider = $this->app->make(DubayDataProvider::class);
+        $units = array_column($provider->fetch('get_units')->payload['data'], 'name', 'id');
+        $insights = collect($provider->fetch('get_insights')->payload['data']);
+        $clearLink = 'href="'.route('admin.dashboard').'"';
+
+        foreach ($units as $unitId => $name) {
+            $history = collect($provider->fetch('get_dashboard', ['scope_id' => $unitId])->payload['data']);
+            $professionals = collect($provider->fetch('get_professionals', ['unit_id' => $unitId])->payload['data'])->keyBy('id');
+
+            foreach (['2025-01', '2025-12'] as $month) {
+                $series = $history->where('period.month', '<=', $month)->sortBy('period.month');
+                $selected = $series->last();
+                $monthly = collect($provider->fetch('get_dashboard', ['month' => $month])->payload['data'])->keyBy('scope_id');
+                $expectedCards = collect(['gross_cents', 'ticket_client_cents', 'visits', 'expenses_cents', 'commissions_cents'])
+                    ->map(fn ($key) => $key === 'visits' ? number_format($selected[$key], 0, ',', '.')
+                        : 'R$ '.number_format($selected[$key] / 100, 2, ',', '.'))->all();
+                $response = $this->get('/admin/dashboard?'.http_build_query(['month' => $month, 'unit_id' => $unitId]))
+                    ->assertOk()->assertViewHas('scopeLabel', $name)->assertViewHas('selectedUnit', $unitId)
+                    ->assertSee('value="'.$month.'" selected', false)->assertSee('value="'.$unitId.'" selected', false)
+                    ->assertSee($clearLink, false)->assertSee('Limpar filtros')->assertSee('Comparativo geral entre unidades')
+                    ->assertViewHas('cards', fn ($cards) => $cards[0]['id'] === 'I006' && array_column($cards, 'value') === $expectedCards);
+
+                $analytics = $response->viewData('analytics');
+                $this->assertSame($series->pluck('gross_cents')->values()->all(), array_column($analytics['timeline'], 'cents'));
+                $this->assertSame(array_values($selected['revenue_engines_cents']), array_column($analytics['composition']['items'], 'cents'));
+                $mix = $provider->fetch('get_indicators', ['scope_id' => $unitId, 'month' => $month, 'indicator_id' => 'I024'])->payload['data'][0];
+                $this->assertSame(array_column($mix['value'], 'actual_percent'), array_column($analytics['composition']['items'], 'percent'));
+                $this->assertSame(array_map(fn ($id) => $monthly[$id]['gross_cents'], array_keys($units)),
+                    array_column($analytics['comparison'], 'cents'));
+                $this->assertEqualsCanonicalizing($professionals->pluck('label')->all(), array_column($analytics['ranking'], 'name'));
+                foreach ($analytics['ranking'] as $entry) {
+                    $this->assertSame($name, $entry['unit']);
+                    $this->assertSame($monthly[$professionals->firstWhere('label', $entry['name'])['id']]['gross_cents'], $entry['cents']);
+                }
+                $this->assertCount(1, $analytics['targets']);
+                $this->assertSame($name, $analytics['targets'][0]['label']);
+                $this->assertSame($selected['target_cents'], $analytics['targets'][0]['target']);
+                $this->assertSame($selected['gross_cents'], $analytics['targets'][0]['actual']);
+                $this->assertSame($selected['target_attainment_percent'], $analytics['targets'][0]['percent']);
+                $trends = $insights->where('unit_id', $unitId)->where('period.month', $month)->whereIn('type', ['growth', 'decline']);
+                $this->assertSame($trends->pluck('value')->values()->all(), array_column($response->viewData('trends'), 'number'));
+            }
+        }
+
+        $this->get('/admin/dashboard')->assertOk()->assertViewHas('scopeLabel', 'Visão consolidada')
+            ->assertSee('value="2025-12" selected', false);
+    }
+
+    public function test_unit_can_have_empty_or_partial_data_in_an_official_month(): void
+    {
+        $official = $this->app->make(DubayDataProvider::class);
+        $unit = $official->fetch('get_units')->payload['data'][0];
+        $scope = ['scope_id' => $unit['id']];
+        $month = '2025-12';
+        $partial = $official->fetch('get_partial_data')->payload;
+        $partial['data'][0] = array_replace($partial['data'][0], [
+            'indicator_id' => 'I006', 'scope_id' => $unit['id'], 'unit_id' => $unit['id'],
+        ]);
+        $empty = $official->fetch('get_dashboard', ['scope_id' => 'mock-missing-scope']);
+        $mock = $this->mock(DubayDataProvider::class);
+        $mock->shouldReceive('fetch')->with('get_dashboard', $scope)->andReturn($empty);
+        $mock->shouldReceive('fetch')->with('get_indicators', $scope + ['month' => $month])
+            ->andReturn(new DubayResult(200, $partial));
+        $mock->shouldReceive('fetch')->byDefault()->andReturnUsing($official->fetch(...));
+
+        $this->get('/admin/dashboard?'.http_build_query(['month' => $month, 'unit_id' => $unit['id']]))
+            ->assertOk()->assertSee('Cobertura parcial')->assertSee('Sem registros para o recorte consultado.')
+            ->assertViewHas('cards', fn ($cards) => $cards[0]['state'] === 'Cobertura parcial' && $cards[0]['value'] === null)
+            ->assertViewHas('analytics', fn ($data) => $data['timeline'] === [] && ! $data['composition']['chartable']
+                && $data['targets'][0]['target'] === null && count($data['comparison']) === 2);
     }
 }

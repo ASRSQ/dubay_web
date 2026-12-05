@@ -33,6 +33,8 @@ class AdminDashboardTest extends TestCase
 
         $response = $this->get('/admin/dashboard')->assertOk()->assertViewIs('admin.dashboard')
             ->assertSee('12/2025')->assertSee('Dados fictícios do mock oficial.')
+            ->assertViewHas('selectedUnit', null)->assertSee('Visão consolidada')
+            ->assertSee('<option value="" selected>Todas as unidades</option>', false)
             ->assertSeeInOrder([
                 'Faturamento bruto total', $money($latest['gross_cents']),
                 'Ticket médio por cliente', $money($latest['ticket_client_cents']),
@@ -73,7 +75,9 @@ class AdminDashboardTest extends TestCase
     {
         $official = $this->app->make(DubayDataProvider::class);
         $history = $official->fetch('get_dashboard', ['scope_id' => 'mock-group']);
-        $this->mock(DubayDataProvider::class)->shouldReceive('fetch')->times(4)
+        $mock = $this->mock(DubayDataProvider::class);
+        $mock->shouldReceive('fetch')->times(4)->with('get_units')->andReturn($official->fetch('get_units'));
+        $mock->shouldReceive('fetch')->times(4)
             ->with('get_dashboard', ['scope_id' => 'mock-group'])->andReturn($history);
 
         foreach (['month=', 'month=2025-13', 'month=2026-01', 'month%5B%5D=2025-12'] as $query) {
@@ -88,7 +92,7 @@ class AdminDashboardTest extends TestCase
         $insight = $official->fetch('get_unit_decline')->payload;
         $insight['data'][0]['value'] = 0;
         $mock = $this->mock(DubayDataProvider::class);
-        $mock->shouldReceive('fetch')->with('get_insights')->andReturn(new DubayResult(200, $insight));
+        $mock->shouldReceive('fetch')->with('get_insights', [])->andReturn(new DubayResult(200, $insight));
         $mock->shouldReceive('fetch')->byDefault()->andReturnUsing($official->fetch(...));
 
         $this->get('/admin/dashboard')->assertOk()->assertSee('0,00%')->assertSee('→')->assertSee('Sem variação')
@@ -112,9 +116,9 @@ class AdminDashboardTest extends TestCase
         $mock->shouldReceive('fetch')->once()->with('get_dashboard', ['scope_id' => 'mock-group'])->andReturn($history);
         $mock->shouldReceive('fetch')->once()->with('get_indicators', ['scope_id' => 'mock-group', 'month' => $month])
             ->andReturn(new DubayResult(200, $partial));
-        $mock->shouldReceive('fetch')->once()->with('get_insights')->andReturn($official->fetch('get_unit_growth'));
+        $mock->shouldReceive('fetch')->once()->with('get_insights', [])->andReturn($official->fetch('get_unit_growth'));
         $mock->shouldReceive('fetch')->once()->with('get_units')->andReturn($official->fetch('get_units'));
-        $mock->shouldReceive('fetch')->once()->with('get_professionals')->andReturn($official->fetch('get_professionals'));
+        $mock->shouldReceive('fetch')->once()->with('get_professionals', [])->andReturn($official->fetch('get_professionals'));
         $mock->shouldReceive('fetch')->once()->with('get_dashboard', ['month' => $month])->andReturn($official->fetch('get_dashboard', ['month' => $month]));
 
         $this->get('/admin/dashboard')->assertOk()->assertSee('Cobertura parcial')->assertSee('Estimativa')
@@ -129,7 +133,7 @@ class AdminDashboardTest extends TestCase
         $official = $this->app->make(DubayDataProvider::class);
         $error = $official->fetch('get_query_error');
         $mock = $this->mock(DubayDataProvider::class);
-        $mock->shouldReceive('fetch')->with('get_insights')->andReturn($error);
+        $mock->shouldReceive('fetch')->with('get_insights', [])->andReturn($error);
         $mock->shouldReceive('fetch')->byDefault()->andReturnUsing($official->fetch(...));
         $this->get('/admin/dashboard')->assertStatus(503)->assertSee($error->payload['errors'][0]['message'])
             ->assertSee('Comparação indisponível')->assertViewHas('cards', fn ($cards) => $cards[0]['value'] !== null);
@@ -141,10 +145,39 @@ class AdminDashboardTest extends TestCase
         $empty = $official->fetch('get_dashboard', ['scope_id' => 'mock-no-such-group']);
         $error = $official->fetch('get_query_error');
         $mock = $this->mock(DubayDataProvider::class);
+        $mock->shouldReceive('fetch')->twice()->with('get_units')->andReturn($official->fetch('get_units'));
         $mock->shouldReceive('fetch')->twice()->with('get_dashboard', ['scope_id' => 'mock-group'])->andReturn($empty, $error);
         $this->get('/admin/dashboard')->assertOk()->assertSee('Sem registros')->assertDontSee('R$')
             ->assertViewHas('month', fn ($month) => $month === null);
         $this->get('/admin/dashboard')->assertStatus(503)->assertSee($error->payload['errors'][0]['message'])->assertDontSee('R$');
+    }
+
+    public function test_unknown_unit_or_array_keeps_filters_available_without_loading_indicators(): void
+    {
+        $official = $this->app->make(DubayDataProvider::class);
+        $mock = $this->mock(DubayDataProvider::class);
+        $mock->shouldReceive('fetch')->twice()->with('get_units')->andReturn($official->fetch('get_units'));
+        $mock->shouldReceive('fetch')->twice()->with('get_dashboard', ['scope_id' => 'mock-group'])
+            ->andReturn($official->fetch('get_dashboard', ['scope_id' => 'mock-group']));
+
+        foreach (['unit_id=mock-no-such-unit', 'unit_id%5B%5D=mock-unit-sq'] as $query) {
+            $this->get('/admin/dashboard?month=2025-01&'.$query)->assertUnprocessable()
+                ->assertSee('Selecione uma unidade disponível.')->assertSee('value="2025-01" selected', false)
+                ->assertSee('Limpar filtros')->assertDontSee('R$');
+        }
+    }
+
+    public function test_unavailable_unit_catalog_preserves_source_error_for_requested_unit(): void
+    {
+        $official = $this->app->make(DubayDataProvider::class);
+        $error = $official->fetch('get_query_error');
+        $mock = $this->mock(DubayDataProvider::class);
+        $mock->shouldReceive('fetch')->once()->with('get_units')->andReturn($error);
+        $mock->shouldReceive('fetch')->once()->with('get_dashboard', ['scope_id' => 'mock-group'])
+            ->andReturn($official->fetch('get_dashboard', ['scope_id' => 'mock-group']));
+
+        $this->get('/admin/dashboard?unit_id=mock-unit-sq')->assertStatus(503)
+            ->assertSee($error->payload['errors'][0]['message'])->assertDontSee('Selecione uma unidade disponível.');
     }
 
     public function test_failed_indicator_query_keeps_trends_visible_and_preserves_the_error(): void
