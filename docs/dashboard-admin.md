@@ -39,7 +39,9 @@ npm run dev
 
 Para servir os assets compilados, use `npm run build` com o servidor de desenvolvimento do Vite encerrado. O Laravel usa o manifesto em `public/build/` quando o modo de desenvolvimento do Vite está inativo.
 
-Abra [http://127.0.0.1:8000/admin/dashboard](http://127.0.0.1:8000/admin/dashboard). A rota `GET /admin/dashboard` se chama `admin.dashboard` e consta em [routes/web.php](../routes/web.php). O HTML é renderizado pelo Laravel. Os filtros usam `month` no formato `AAAA-MM` e `unit_id` do catálogo oficial. **Limpar filtros** retorna à competência mais recente e à visão **Todas as unidades**. Competências e unidades desconhecidas retornam HTTP 422 quando as consultas de validação têm sucesso. As operações do painel oferecem competência mensal. Os filtros de intervalo de datas no OpenAPI pertencem às operações de fatos datados.
+Abra [http://127.0.0.1:8000/admin/dashboard](http://127.0.0.1:8000/admin/dashboard). A rota `GET /admin/dashboard` se chama `admin.dashboard` e é registrada apenas em `local`. O arquivo de rotas administrativas é carregado pelo grupo `web`, mantendo o middleware do Laravel. [routes/admin.php](../routes/admin.php) · [routes/web.php](../routes/web.php)
+
+Os filtros usam `month` no formato `AAAA-MM` e `unit_id` do catálogo oficial. **Limpar filtros** retorna à competência mais recente e à visão **Todas as unidades**. Competências e unidades desconhecidas retornam HTTP 422 quando as consultas de validação têm sucesso. As operações do painel oferecem competência mensal. Os filtros de intervalo de datas no OpenAPI pertencem às operações de fatos datados.
 
 ## Arquitetura do provedor de dados
 
@@ -114,7 +116,15 @@ DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_STORE=array SESSION_DRIVER=array
 npm run build
 ```
 
-A cobertura específica está em [JsonMockDataProviderTest.php](../tests/Unit/JsonMockDataProviderTest.php), [AdminDashboardTest.php](../tests/Feature/AdminDashboardTest.php) e [DashboardAnalyticsTest.php](../tests/Feature/DashboardAnalyticsTest.php). Ela inclui leitura e filtragem das operações, seleção de competência, valores dos gráficos, ranking, metas, origem e cobertura, falhas do mock e restrição da rota a `local`.
+Os testes do painel ficam em `tests/Feature/Admin/`. A [base dos testes administrativos](../tests/Feature/Admin/DashboardTestCase.php) inicializa o Laravel em `local` por padrão e permite testar a restrição em produção. [AdminDashboardTest.php](../tests/Feature/Admin/AdminDashboardTest.php) · [DashboardAnalyticsTest.php](../tests/Feature/Admin/DashboardAnalyticsTest.php)
+
+O [teste do provedor compartilhado](../tests/Unit/JsonMockDataProviderTest.php) permanece em `tests/Unit/` e cobre a leitura e a filtragem das operações. A suíte também verifica seleção de competência e unidade, dados dos gráficos, ranking, metas, origem e cobertura, falhas do mock e acesso restrito a `local`.
+
+## Organização do módulo
+
+Os controllers e a preparação das análises ficam em `app/Http/Controllers/Admin/`. As views e os componentes Blade ficam em `resources/views/admin/`, e o bundle do dashboard em `resources/js/admin/`.
+
+Os estilos específicos são classes Tailwind nas views administrativas, com padrões reutilizados nos componentes de painel, card e estado. O módulo usa a entrada CSS da aplicação e o bundle administrativo registrado no Vite. Um arquivo exclusivo em `resources/css/admin/` passa a fazer sentido quando houver regras próprias que precisem ser compartilhadas entre componentes.
 
 ## Limitações e publicação
 

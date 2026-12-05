@@ -1,26 +1,13 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Admin;
 
 use App\Http\Controllers\Admin\DashboardAnalytics;
 use App\Services\DubayApi\DubayDataProvider;
 use App\Services\DubayApi\DubayResult;
-use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Bootstrap\LoadConfiguration;
-use Tests\TestCase;
 
-class DashboardAnalyticsTest extends TestCase
+class DashboardAnalyticsTest extends DashboardTestCase
 {
-    public function createApplication(): Application
-    {
-        $app = require Application::inferBasePath().'/bootstrap/app.php';
-        $app->afterBootstrapping(LoadConfiguration::class, fn ($app) => $app->detectEnvironment(fn () => 'local'));
-        $app->make(Kernel::class)->bootstrap();
-
-        return $app;
-    }
-
     public function test_overview_reuses_official_values_and_shows_the_first_three_with_original_positions(): void
     {
         $official = $this->app->make(DubayDataProvider::class);

@@ -1,27 +1,12 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Admin;
 
 use App\Services\DubayApi\DubayDataProvider;
 use App\Services\DubayApi\DubayResult;
-use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Bootstrap\LoadConfiguration;
-use Tests\TestCase;
 
-class AdminDashboardTest extends TestCase
+class AdminDashboardTest extends DashboardTestCase
 {
-    private string $environment = 'local';
-
-    public function createApplication(): Application
-    {
-        $app = require Application::inferBasePath().'/bootstrap/app.php';
-        $app->afterBootstrapping(LoadConfiguration::class, fn ($app) => $app->detectEnvironment(fn () => $this->environment));
-        $app->make(Kernel::class)->bootstrap();
-
-        return $app;
-    }
-
     public function test_local_dashboard_renders_latest_group_month_and_official_unit_trends(): void
     {
         $provider = $this->app->make(DubayDataProvider::class);
