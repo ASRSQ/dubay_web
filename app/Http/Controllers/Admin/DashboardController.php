@@ -31,10 +31,6 @@ class DashboardController extends Controller
         $invalidMonth = $request->query->has('month')
             && (! is_string($requestedMonth) || ! array_key_exists($requestedMonth, $months));
         $month = $invalidMonth ? null : ($requestedMonth ?? array_key_first($months));
-        $unitNotice = $units->status >= 400 ? 'Unidades indisponíveis. '.$this->sourceNotice($units->payload) : null;
-        if (($units->payload['meta']['coverage'] ?? null) === 'partial') {
-            $unitNotice = 'Cobertura parcial no catálogo de unidades.';
-        }
         $selection = [
             'months' => $months,
             'selectedMonth' => $month,
@@ -43,7 +39,8 @@ class DashboardController extends Controller
             'scopeLabel' => $invalidUnit ? 'Unidade indisponível' : ($unitNames[$unitId] ?? 'Visão consolidada'),
             'monthError' => $invalidMonth && $groupHistory->status === 200 ? 'Selecione uma competência disponível.' : null,
             'unitError' => $invalidUnit && $units->status === 200 ? 'Selecione uma unidade disponível.' : null,
-            'filterNotice' => $unitNotice,
+            'filterNotice' => $this->sourceNotice($units->payload),
+            'simulated' => $this->isSimulated($units->payload, $groupHistory->payload),
         ];
         if ($month === null || $invalidUnit || $groupHistory->status >= 400) {
             $status = max($groupHistory->status, $units->status);
@@ -72,9 +69,9 @@ class DashboardController extends Controller
         $data = $this->dashboardData($month, $indicators->payload, $trendPayload, $unitNames, $unitId);
         $data['analytics'] = DashboardAnalytics::prepare($month, $history->payload, $monthly->payload, $unitNames,
             $professionals->payload['data'] ?? [], $indicators->payload, $unitId);
-        $data['analyticsNotices'] = array_unique(array_filter(array_map($this->sourceNotice(...), [
-            $groupHistory->payload, $history->payload, $monthly->payload, $professionals->payload,
-        ])));
+        $analyticsSources = [$groupHistory->payload, $history->payload, $monthly->payload, $professionals->payload];
+        $data['analyticsNotices'] = array_unique(array_filter(array_map($this->sourceNotice(...), $analyticsSources)), SORT_REGULAR);
+        $data['simulated'] = $this->isSimulated($units->payload, $indicators->payload, $insights->payload, ...$analyticsSources);
 
         return response()->view('admin.dashboard', $data + $selection,
             max($history->status, $indicators->status, $insights->status, $units->status, $professionals->status, $monthly->status));
@@ -164,16 +161,24 @@ class DashboardController extends Controller
         ];
     }
 
-    private function sourceNotice(array $envelope, bool $showEmpty = true): string
+    private function isSimulated(array ...$sources): bool
     {
-        if (! empty($envelope['errors'])) {
-            return 'Erro na consulta. '.implode(' ', array_column($envelope['errors'], 'message'));
-        }
+        return array_any($sources, fn ($source) => ($source['meta']['origin'] ?? null) === 'synthetic');
+    }
 
-        return implode(' ', array_filter([
-            ($envelope['meta']['origin'] ?? null) === 'synthetic' ? 'Dados fictícios do mock oficial.' : null,
-            ($envelope['meta']['coverage'] ?? null) === 'partial' ? 'Cobertura parcial.' : null,
-            $showEmpty && $envelope['data'] === [] ? 'Sem registros para o recorte consultado.' : null,
-        ]));
+    private function sourceNotice(array $envelope, bool $showEmpty = true): ?array
+    {
+        $empty = $showEmpty && $envelope['data'] === [];
+
+        return match (true) {
+            ! empty($envelope['errors']) => [
+                'tone' => 'error', 'message' => 'Erro na consulta. '.implode(' ', array_column($envelope['errors'], 'message')),
+            ],
+            ($envelope['meta']['coverage'] ?? null) === 'partial' => [
+                'tone' => 'partial', 'message' => $empty ? 'Cobertura parcial. Sem registros para o recorte consultado.' : 'Cobertura parcial.',
+            ],
+            $empty => ['tone' => 'empty', 'message' => 'Sem registros para o recorte consultado.'],
+            default => null,
+        };
     }
 }

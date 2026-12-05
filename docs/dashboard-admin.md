@@ -81,6 +81,30 @@ Os caminhos da tabela são referências do OpenAPI. O mock resolve essas operaç
 
 Os estados de apresentação distinguem zero medido, valor ausente, cobertura parcial e estimativa. A disponibilidade contratual de cada observação e a validação da fonte AppBarber são informações distintas. Os gráficos têm alternativas textuais com os valores. [View principal](../resources/views/admin/dashboard.blade.php) · [View das análises](../resources/views/admin/dashboard-analytics.blade.php)
 
+## Interface e acessibilidade
+
+A referência de componentes compartilhados da DUB-001 são os arquivos `DUBAY_PAINEL (1) (1).html` e `DUBAY_PAINEL (2).html`, que têm conteúdo idêntico. O dashboard adapta suas estruturas visuais localmente em Blade e Tailwind. O `farol.html` orienta a organização visual e a interação de filtros, tabelas e medidores. Os dados apresentados continuam vindo do provedor compartilhado.
+
+| Estrutura de referência | Aplicação no dashboard |
+|---|---|
+| Marca, cabeçalho e ações primária e secundária | Azul-escuro e dourado, hierarquia tipográfica e botões de filtro já aproveitados. O cabeçalho recebe o contorno e a superfície do destaque visual da referência. |
+| Navegação e abas | Seis abas horizontais baseadas em `.tabs`, `.tab` e `.tab.active`. Visão geral abre por padrão, seguida de Indicadores, Análise financeira, Ranking, Metas e Evolução. |
+| Cards e painéis com cabeçalho de seção | Os cards mantêm rótulo, valor e contexto em uma faixa horizontal com CSS Scroll Snap. Os painéis de gráficos, ranking e metas usam o mesmo [componente Blade administrativo](../resources/views/admin/dashboard-panel.blade.php), com título, contexto e área de conteúdo. |
+| Tabelas e barras de progresso | A tabela preserva a leitura tabular, com cabeçalho contrastante e valores à direita. O medidor de meta expõe o percentual oficial a leitores de tela, com preenchimento visual limitado a 100%. |
+| Pílulas, alertas e estados vazios | O [parcial de estados](../resources/views/admin/dashboard-state.blade.php) aplica pílulas para disponibilidade e estimativa, avisos com borda para erros e cobertura parcial e borda tracejada para ausência e indisponibilidade. |
+
+A barra lateral completa, os formulários modais e as telas operacionais dos protótipos pertencem a outros fluxos. Os componentes Blade desta entrega ficam em `resources/views/admin/`. A distribuição de componentes globais entre módulos depende de autorização e fica fora desta etapa.
+
+A **Visão geral** reúne o carrossel, os três gráficos, a meta do grupo ou da unidade selecionada, os três primeiros profissionais classificados e o crescimento disponível. O ranking resumido preserva as posições calculadas, inclusive empates. Os atalhos dos resumos abrem as abas detalhadas, que usam os mesmos dados da requisição.
+
+As abas usam setas esquerda e direita, Home e End para mover o foco, e Enter ou Espaço para ativar. Em telas estreitas, a navegação pode ser deslizada e a aba ativa é trazida à área visível. O fragmento da URL identifica a aba e é preservado por **Aplicar** e **Limpar filtros**. Os gráficos têm IDs distintos nas duas visualizações. O Chart.js mantém instâncias apenas para os gráficos da aba aberta.
+
+O carrossel exibe de um a cinco cards conforme a largura do contêiner. A faixa aceita toque, rolagem e foco pelo teclado. As setas param nos limites e desaparecem quando toda a faixa cabe na tela.
+
+**Aplicar** e **Limpar filtros** iniciam navegação GET. Durante a navegação, o JavaScript do dashboard exibe o indicador visual de processamento, anuncia o estado por uma região acessível e bloqueia novas ativações das duas ações. Ao voltar para uma página restaurada pelo histórico, as ações são reabilitadas. Com JavaScript desabilitado, o formulário e os links continuam funcionando pela navegação nativa, e as seções são apresentadas em sequência. Os gráficos oferecem listas textuais de valores que podem ser abertas pelo teclado.
+
+O cabeçalho mostra **Dados simulados** quando algum envelope consultado informa `meta.origin=synthetic`. Essa identificação depende da origem retornada e é separada dos avisos de estimativa, cobertura parcial, ausência de registros, indisponibilidade e erro. Um valor numérico zero continua sendo exibido como zero.
+
 ## Testes e build
 
 Com o mock oficial presente, execute a suíte com SQLite e sessão em memória.

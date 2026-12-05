@@ -2,6 +2,51 @@ import {
     ArcElement, BarController, BarElement, CategoryScale, Chart, DoughnutController,
     Legend, LinearScale, LineController, LineElement, PointElement, Tooltip,
 } from 'chart.js';
+import { setupDashboardTabs, setupIndicatorCarousel } from './dashboard-navigation';
+
+const filters = document.querySelector('[data-dashboard-filters]');
+if (filters) {
+    const apply = filters.querySelector('button[type="submit"]');
+    const clear = filters.querySelector('[data-clear-filters]');
+    const spinner = document.querySelector('[data-filter-spinner]');
+    const status = document.querySelector('[data-filter-status]');
+    let pending = false;
+
+    const setPending = (message = '') => {
+        pending = message !== '';
+        filters.setAttribute('aria-busy', String(pending));
+        apply.disabled = pending;
+        if (pending) {
+            clear.setAttribute('aria-disabled', 'true');
+        } else {
+            clear.removeAttribute('aria-disabled');
+        }
+        spinner.hidden = !pending;
+        status.textContent = message;
+    };
+
+    setPending();
+    filters.addEventListener('submit', (event) => {
+        if (pending) {
+            event.preventDefault();
+        } else if (!event.defaultPrevented) {
+            setPending('Aplicando filtros…');
+        }
+    });
+    clear.addEventListener('click', (event) => {
+        if (pending) {
+            event.preventDefault();
+        } else if (!event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+            setPending('Limpando filtros…');
+        }
+    });
+    clear.addEventListener('auxclick', (event) => {
+        if (pending) event.preventDefault();
+    });
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) setPending();
+    });
+}
 
 Chart.register(
     ArcElement, BarController, BarElement, CategoryScale, DoughnutController,
@@ -14,7 +59,12 @@ const palette = [gold, '#83bfed', '#67cbb5', '#bbb0ec'];
 const muted = '#c4d2dd';
 const money = (cents) => currency.format(cents / 100);
 
-for (const canvas of document.querySelectorAll('canvas[data-chart]')) {
+function renderChart(canvas) {
+    const existing = Chart.getChart(canvas);
+    if (existing) {
+        existing.resize();
+        return;
+    }
     const rows = JSON.parse(canvas.dataset.chart);
     const type = canvas.dataset.chartType;
     const doughnut = type === 'doughnut';
@@ -55,3 +105,13 @@ for (const canvas of document.querySelectorAll('canvas[data-chart]')) {
         },
     });
 }
+
+let chartPanel;
+setupDashboardTabs((panel) => {
+    if (chartPanel && chartPanel !== panel) {
+        chartPanel.querySelectorAll('canvas[data-chart]').forEach((canvas) => Chart.getChart(canvas)?.destroy());
+    }
+    panel.querySelectorAll('canvas[data-chart]').forEach(renderChart);
+    chartPanel = panel;
+});
+document.querySelectorAll('[data-kpi-carousel]').forEach(setupIndicatorCarousel);

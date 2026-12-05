@@ -88,6 +88,7 @@ final class DashboardAnalytics
             'chartable' => $reconciled && $gross > 0,
             'estimated' => $reconciled && $gross > 0 && $mixAvailable && ($mix['origin'] ?? null) === 'estimated',
             'mixSource' => $reconciled && $gross > 0 && $mixAvailable ? ($mix['appbarber_availability'] ?? null) : null,
+            'tone' => $values && ! $reconciled ? 'partial' : 'unavailable',
             'notice' => match (true) {
                 ! $values => 'Composição indisponível.',
                 ! $reconciled => 'Composição parcial ou sem conciliação com o faturamento bruto.',

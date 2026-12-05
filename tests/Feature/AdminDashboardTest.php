@@ -32,7 +32,12 @@ class AdminDashboardTest extends TestCase
         $this->assertNotContains($latest['visits'], [$latest['attended_clients'], $latest['appointment_count']]);
 
         $response = $this->get('/admin/dashboard')->assertOk()->assertViewIs('admin.dashboard')
-            ->assertSee('12/2025')->assertSee('Dados fictícios do mock oficial.')
+            ->assertSee('href="#analise-financeira"', false)->assertSee('id="analise-financeira"', false)
+            ->assertSee('href="#ranking-profissionais"', false)->assertSee('id="ranking-profissionais"', false)
+            ->assertSee('href="#cumprimento-metas"', false)->assertSee('id="cumprimento-metas"', false)
+            ->assertSee('href="#indicadores"', false)->assertSee('href="#evolucao"', false)
+            ->assertSee('data-kpi-track', false)->assertSee('data-kpi-previous', false)->assertSee('data-kpi-next', false)
+            ->assertSee('12/2025')->assertSee('Dados simulados')->assertSee('Dados fictícios do mock oficial.')
             ->assertViewHas('selectedUnit', null)->assertSee('Visão consolidada')
             ->assertSee('<option value="" selected>Todas as unidades</option>', false)
             ->assertSeeInOrder([
@@ -71,6 +76,24 @@ class AdminDashboardTest extends TestCase
         }
     }
 
+    public function test_simulated_badge_depends_on_source_metadata(): void
+    {
+        $official = $this->app->make(DubayDataProvider::class);
+        $this->mock(DubayDataProvider::class)->shouldReceive('fetch')
+            ->andReturnUsing(function (string $operationId, array $filters = []) use ($official) {
+                $result = $official->fetch($operationId, $filters);
+                $payload = $result->payload;
+                unset($payload['meta']['origin']);
+
+                return new DubayResult($result->status, $payload);
+            });
+
+        $this->get('/admin/dashboard')->assertOk()
+            ->assertDontSee('Dados simulados')->assertDontSee('Dados fictícios do mock oficial.')
+            ->assertSee('data-dashboard-filters', false)->assertSee('data-clear-filters', false)
+            ->assertSee('role="status"', false)->assertSee('data-filter-status', false);
+    }
+
     public function test_invalid_month_keeps_recovery_options_and_skips_indicator_queries(): void
     {
         $official = $this->app->make(DubayDataProvider::class);
@@ -82,7 +105,9 @@ class AdminDashboardTest extends TestCase
 
         foreach (['month=', 'month=2025-13', 'month=2026-01', 'month%5B%5D=2025-12'] as $query) {
             $this->get('/admin/dashboard?'.$query)->assertUnprocessable()
-                ->assertSee('Selecione uma competência disponível.')->assertSee('12/2025')->assertDontSee('R$');
+                ->assertSee('Selecione uma competência disponível.')->assertSee('12/2025')->assertDontSee('R$')
+                ->assertSee('href="#analise-financeira"', false)->assertSee('Análise financeira indisponível.')
+                ->assertDontSee('data-chart-type', false);
         }
     }
 
@@ -123,6 +148,8 @@ class AdminDashboardTest extends TestCase
 
         $this->get('/admin/dashboard')->assertOk()->assertSee('Cobertura parcial')->assertSee('Estimativa')
             ->assertSee('Faltam dados de unidade')->assertSee('R$ 0,00')
+            ->assertSee('data-dashboard-state="partial"', false)->assertSee('data-dashboard-state="estimated"', false)
+            ->assertSee('data-dashboard-state="unavailable"', false)
             ->assertViewHas('cards', fn ($cards) => $cards[0]['value'] === null && $cards[1]['value'] === 'R$ 0,00'
                 && $cards[0]['state'] === 'Cobertura parcial' && $cards[1]['state'] === 'Disponível'
                 && $cards[2]['value'] === null && $cards[2]['state'] === 'Indisponível' && filled($cards[2]['reason']));
@@ -136,6 +163,7 @@ class AdminDashboardTest extends TestCase
         $mock->shouldReceive('fetch')->with('get_insights', [])->andReturn($error);
         $mock->shouldReceive('fetch')->byDefault()->andReturnUsing($official->fetch(...));
         $this->get('/admin/dashboard')->assertStatus(503)->assertSee($error->payload['errors'][0]['message'])
+            ->assertSee('data-dashboard-state="error"', false)
             ->assertSee('Comparação indisponível')->assertViewHas('cards', fn ($cards) => $cards[0]['value'] !== null);
     }
 
@@ -148,6 +176,7 @@ class AdminDashboardTest extends TestCase
         $mock->shouldReceive('fetch')->twice()->with('get_units')->andReturn($official->fetch('get_units'));
         $mock->shouldReceive('fetch')->twice()->with('get_dashboard', ['scope_id' => 'mock-group'])->andReturn($empty, $error);
         $this->get('/admin/dashboard')->assertOk()->assertSee('Sem registros')->assertDontSee('R$')
+            ->assertSee('data-dashboard-state="empty"', false)->assertSee('data-dashboard-state="unavailable"', false)
             ->assertViewHas('month', fn ($month) => $month === null);
         $this->get('/admin/dashboard')->assertStatus(503)->assertSee($error->payload['errors'][0]['message'])->assertDontSee('R$');
     }

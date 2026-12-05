@@ -21,6 +21,48 @@ class DashboardAnalyticsTest extends TestCase
         return $app;
     }
 
+    public function test_overview_reuses_official_values_and_shows_the_first_three_with_original_positions(): void
+    {
+        $official = $this->app->make(DubayDataProvider::class);
+        $month = '2025-12';
+        $monthly = $official->fetch('get_dashboard', ['month' => $month]);
+        $payload = $monthly->payload;
+        $top = collect($payload['data'])->whereNotNull('professional_id')->sortByDesc('gross_cents')->take(2);
+        $tiedValue = $top->first()['gross_cents'];
+        foreach ($top->keys() as $index) {
+            $payload['data'][$index]['gross_cents'] = $tiedValue;
+        }
+        $mock = $this->mock(DubayDataProvider::class);
+        $mock->shouldReceive('fetch')->once()->with('get_dashboard', ['month' => $month])->andReturn(new DubayResult(200, $payload));
+        $mock->shouldReceive('fetch')->byDefault()->andReturnUsing($official->fetch(...));
+
+        $response = $this->get('/admin/dashboard?month='.$month)->assertOk()->assertSee('Visão geral');
+        $document = new \DOMDocument;
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
+        $dom = new \DOMXPath($document);
+        $overview = '//*[@id="visao-geral"]';
+        $this->assertSame('#visao-geral', $dom->evaluate('string((//*[@data-dashboard-tabs]//a)[1]/@href)'));
+        $this->assertSame(6, (int) $dom->evaluate('count(//*[@data-dashboard-tabs]//a)'));
+        $this->assertSame(5, (int) $dom->evaluate('count('.$overview.'//*[@data-kpi-track]/article)'));
+        $this->assertSame(1, (int) $dom->evaluate('count('.$overview.'//*[@role="meter"])'));
+        $this->assertSame(3, (int) $dom->evaluate('count('.$overview.'//tbody/tr)'));
+        $this->assertSame(['1', '1', '3'], array_map(
+            fn (\DOMNode $node) => trim($node->textContent),
+            iterator_to_array($dom->query($overview.'//tbody/tr/td[1]')),
+        ));
+        foreach (['ranking-profissionais', 'cumprimento-metas', 'analise-financeira', 'evolucao'] as $id) {
+            $this->assertGreaterThan(0, $dom->evaluate('count('.$overview.'//a[@data-dashboard-tab-link][@href="#'.$id.'"])'));
+        }
+        foreach (['faturamento-mensal', 'composicao-receitas', 'faturamento-unidades'] as $id) {
+            $summary = $dom->evaluate('string('.$overview.'//canvas[@id="grafico-geral-'.$id.'"]/@data-chart)');
+            $detail = $dom->evaluate('string(//canvas[@id="grafico-'.$id.'"]/@data-chart)');
+            $this->assertNotEmpty($summary);
+            $this->assertSame($detail, $summary);
+        }
+        $ids = array_map(fn (\DOMNode $node) => $node->nodeValue, iterator_to_array($dom->query('//@id')));
+        $this->assertCount(count($ids), array_unique($ids));
+    }
+
     public function test_monthly_breakdown_error_preserves_group_history_and_stage_two_cards(): void
     {
         $official = $this->app->make(DubayDataProvider::class);
@@ -50,6 +92,8 @@ class DashboardAnalyticsTest extends TestCase
             $data = $this->get('/admin/dashboard?month='.$month)->assertOk()
                 ->assertSee('Evolução do faturamento bruto')->assertSee('Ranking dos profissionais')
                 ->assertSee('Cumprimento das metas')->assertSee('data-chart-type="doughnut"', false)
+                ->assertSee('role="meter"', false)->assertSee('aria-valuenow="100"', false)
+                ->assertSee('aria-valuetext="'.number_format($group['target_attainment_percent'], 2, ',', '.').'%"', false)
                 ->viewData('analytics');
             $timeline = $history->where('period.month', '<=', $month);
             $this->assertSame($timeline->pluck('gross_cents')->values()->all(), array_column($data['timeline'], 'cents'));
