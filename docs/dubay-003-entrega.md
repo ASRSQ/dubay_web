@@ -100,11 +100,14 @@ A comparação descritiva de recursos da seção 13 está concluída. A linha de
 | Cenário | Evidência no candidato `127.0.0.1:8087` | Resultado |
 |---|---|---|
 | Autenticação | Anônimo recebeu 401. O dashboard e o diagnóstico retornaram 200 com a conta aprovada. | Aprovado |
+| Senha incorreta | A tentativa com senha incorreta foi bloqueada no navegador. | Aprovado |
 | Filtros de unidade | Santa Quitéria e Sobral exibiram seis rubricas e as datas de 01 a 07/12/2026 em seus respectivos recortes. | Aprovado |
 | Limpeza dos filtros e visão geral | Limpeza dos filtros e visualização de ambas as unidades conferidas no navegador. | Aprovado |
+| Competência inválida e recuperação | A competência inválida exibiu mensagem de validação. O botão **Limpar filtros** permitiu voltar ao painel. | Aprovado |
 | Diagnóstico financeiro | Acesso autenticado e renderização conferidos no navegador. | Aprovado |
 | Estados, cobertura e atualização | Estados dos indicadores, cobertura, última coleta e aviso de fonte desatualizada conferidos. | Aprovado |
 | Responsividade | Interface conferida no navegador à largura de 375 px. | Aprovado |
+| Navegação por teclado | Navegação com Tab conferida no navegador. | Aprovado |
 
 Evidências informadas pelo responsável e consolidadas sem repetir os testes.
 
