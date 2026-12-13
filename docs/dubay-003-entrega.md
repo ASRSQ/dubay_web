@@ -42,7 +42,23 @@ bash scripts/dubay-etapa-9-diagnostico.sh --passive-only
 # bash scripts/dubay-etapa-9-diagnostico.sh --audit /caminho/autorizado/auditorias.csv
 ```
 
-## Preparação do PR e dos commits
+## Seções 15 a 17 — Relatório final, anexos e Pull Request
+
+A entrega técnica tem como base os commits `236c1fe` e `7b11837`. Esta revisão acrescenta o provedor real como padrão em produção e consolida as evidências do relatório e do runbook. O padrão no código ainda precisa ser confirmado na configuração efetiva da release de produção.
+
+### Evidências para anexar ao PR
+
+| Evidência | Estado |
+|---|---|
+| Testes, build e análise de estilo | Resumos registrados neste relatório e na etapa 9. Anexar os comprovantes já existentes, quando disponíveis. Identificar a suíte completa e os testes focados como execuções de revisões diferentes. |
+| Candidato, navegação e controle de tentativas | Anexar registro sanitizado dos resultados já aprovados, incluindo filtros por unidade, responsividade em 375 px e redução do saldo do limitador de 59 para 58. |
+| HTTPS, acesso anônimo e recursos | Anexar os registros existentes de redirecionamento, renovação, bloqueio das rotas e comparação descritiva de memória e disco. Preservar a ressalva sobre condições de medição diferentes. |
+| Financeiro e atualização automática | Anexar o resumo agregado de 57 correspondências, 16 indisponibilidades preservadas e 11 registros não comparáveis. Ainda faltam a conferência independente de dois períodos fechados e a evidência de nova publicação automática das duas variantes. |
+| Isolamento e aceite | Anexar o registro sanitizado da identidade do worker e do socket. Ainda faltam a validação privada no próprio PHP-FPM, a confirmação da configuração efetiva do virtual host e o aceite do supervisor. |
+
+O PR deve receber apenas evidências sanitizadas. Mantenha credenciais, exportações, bancos, backups e valores financeiros fora dos anexos.
+
+### Rascunho do Pull Request
 
 **Título do PR:** DUB-003 — Integração das rubricas reais e preparação da publicação
 
@@ -53,12 +69,12 @@ bash scripts/dubay-etapa-9-diagnostico.sh --passive-only
 - Evidências do candidato informadas pelo responsável incluem acesso, filtros, aviso de defasagem, continuidade do rate limiting com cache em arquivo e backup da configuração. O cotejo de 01 a 07/12 registrou 57 correspondências em centavos, 16 indisponibilidades preservadas e 11 registros não comparáveis. A publicação definitiva segue condicionada ao aceite.
 - Verificações existentes incluem 66 testes e 949 asserções na última suíte completa registrada, mais 11 testes focados e 132 asserções na correção posterior de defasagem. O build posterior passou. O Pint geral tem quatro desvios preexistentes documentados na etapa 9.
 
-| Ordem | Mensagem proposta | Arquivos |
+| Commit enviado | Mensagem | Arquivos |
 |---|---|---|
-| 1 | `feat(admin): integra rubricas reais e protege as rotas da DUB-003` | `app/`, `config/dubay.php`, `routes/admin.php`, `routes/console.php`, views administrativas e testes da entrega, incluindo apenas as três fixtures sintéticas em `tests/Fixtures/Dubay/`. |
-| 2 | `docs(dubay): consolida evidências e procedimento de implantação` | Documentos modificados em `docs/`, `.gitignore` e o script existente `scripts/dubay-etapa-9-diagnostico.sh`. |
+| `236c1fe` | `feat(admin): integra rubricas reais e protege as rotas da DUB-003` | Código, views e testes, incluindo as três fixtures sintéticas da entrega. |
+| `7b11837` | `docs(dubay): consolida evidencias e procedimento de implantacao` | Documentação e `.gitignore`. O script de diagnóstico ficou fora do commit. |
 
-O índice estava vazio na revisão. A busca por padrões reconhecíveis de credenciais nos arquivos candidatos à entrega não encontrou ocorrências. As fixtures identificadas são sintéticas. Arquivos de ambiente, SQLite, backups, exportações reais e build local ficam fora dos commits. Revise a lista explícita de arquivos e o diff no índice quando houver autorização para preparar o primeiro commit.
+A busca anterior por padrões reconhecíveis de credenciais nos arquivos candidatos à entrega não encontrou ocorrências. O rascunho usa `feature/dashboard-admin` como branch de origem. Confirme a branch de destino com Alex antes de abrir o PR. A ativação em produção tem aceite próprio.
 
 ## Pendências por responsável
 
@@ -67,6 +83,32 @@ O índice estava vazio na revisão. A busca por padrões reconhecíveis de crede
 | Supervisor | Aprovar a conta e o escopo administrativo, aceitar as evidências financeiras e operacionais, autorizar a release, a janela e a reversão. |
 | Responsável pelo AppBarber e pela publicação | Regularizar as sessões de Santa Quitéria e Sobral seguindo o roteiro oficial. Conferir as rubricas com os relatórios oficiais do AppBarber em dois períodos fechados e registrar o tratamento dos 11 casos sem rastreabilidade comparável. Comprovar atualização automática das duas variantes e preservação da última publicação válida. |
 | Operador da infraestrutura, após autorização | Comprovar o isolamento no contexto efetivo do FPM, validar a release candidata à publicação e executar o corte, a verificação externa e, se necessária, a reversão. [Runbook](dubay-003-implantacao.md#aceite-do-isolamento-e-corte-da-release) |
+
+## Seção 13 — Verificação externa e recursos
+
+| Verificação | Evidência | Estado |
+|---|---|---|
+| Acesso externo anônimo por HTTPS | `/admin/dashboard` e `/admin/diagnostico-financeiro` responderam HTTP 403, sem envio de credenciais. | Bloqueio anônimo comprovado. A resposta não identifica qual camada rejeitou o acesso. |
+| Memória | Antes: 7,8 GiB totais, 4,1 GiB em uso e 3,6 GiB disponíveis. Atual: 7.941 MiB totais, 4.436 MiB em uso (4,33 GiB) e 3.505 MiB disponíveis (3,42 GiB). | Aproximadamente 0,23 GiB a mais em uso e 0,18 GiB a menos disponíveis, considerando o arredondamento da linha de base. |
+| Swap | Antes: 4 GiB totais, sem uso. Atual: 4.095 MiB totais, com 68 MiB em uso. | Aumento observado de 68 MiB em uso. |
+| Disco | Antes: 145 GB totais, 39 GB usados e 106 GB disponíveis. Atual: volume do workspace com 145 GiB totais, 41 GiB usados e 104 GiB disponíveis (29%). O workspace ocupa 194 MiB na medição atual. | O uso informado subiu de 39 para 41 e o espaço disponível caiu de 106 para 104. A unidade da linha de base foi informada como GB e a atual é GiB, então a diferença é nominal. Não há tamanho inicial do workspace para comparação. |
+
+A comparação descritiva de recursos da seção 13 está concluída. A linha de base da VPS foi informada pelo responsável. As medições ocorreram em momentos e condições de carga diferentes e não isolam o consumo da DUB-003. Nenhuma variação foi atribuída integralmente à implantação. A produção permanece desabilitada. Os testes automatizados, o build e as verificações de DNS, certificado e renovação já aprovados foram reaproveitados.
+
+## Seção 14 — Testes manuais no navegador
+
+| Cenário | Evidência no candidato `127.0.0.1:8087` | Resultado |
+|---|---|---|
+| Autenticação | Anônimo recebeu 401. O dashboard e o diagnóstico retornaram 200 com a conta aprovada. | Aprovado |
+| Filtros de unidade | Santa Quitéria e Sobral exibiram seis rubricas e as datas de 01 a 07/12/2026 em seus respectivos recortes. | Aprovado |
+| Limpeza dos filtros e visão geral | Limpeza dos filtros e visualização de ambas as unidades conferidas no navegador. | Aprovado |
+| Diagnóstico financeiro | Acesso autenticado e renderização conferidos no navegador. | Aprovado |
+| Estados, cobertura e atualização | Estados dos indicadores, cobertura, última coleta e aviso de fonte desatualizada conferidos. | Aprovado |
+| Responsividade | Interface conferida no navegador à largura de 375 px. | Aprovado |
+
+Evidências informadas pelo responsável e consolidadas sem repetir os testes.
+
+O aceite registrado cobre os testes manuais no candidato. A comprovação da atualização automática das exportações, a conferência independente com o AppBarber e a ativação em produção permanecem pendentes.
 
 ## Validação de contrato e fórmulas
 
