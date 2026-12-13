@@ -17,7 +17,7 @@ O pacote do mock é local e ignorado pelo Git. A raiz é definida no registro do
 |---|---|
 | `APP_ENV` | Use `local` para registrar a rota administrativa e habilitar consultas ao mock. |
 | `APP_KEY` | Chave válida da aplicação Laravel. Em uma cópia local nova cujo `.env` ainda tem a chave vazia, gere-a com `php artisan key:generate`. |
-| `DUBAY_DATA_DRIVER` | Opcional. O padrão e único driver registrado é `mock`, conforme [config/dubay.php](../config/dubay.php). |
+| `DUBAY_DATA_DRIVER` | O padrão para este roteiro é `mock`. O driver `real` consome uma exportação privada autorizada. [Contrato da exportação](dubay-exportacao-real-v1.md) |
 | `SESSION_DRIVER` | O painel passa pelo middleware web do Laravel. A execução abaixo usa `file` para manter a sessão local em arquivo. |
 | `CACHE_STORE` | A execução abaixo usa `array` para o cache Laravel em memória. |
 
@@ -39,7 +39,7 @@ npm run dev
 
 Para servir os assets compilados, use `npm run build` com o servidor de desenvolvimento do Vite encerrado. O Laravel usa o manifesto em `public/build/` quando o modo de desenvolvimento do Vite está inativo.
 
-Abra [http://127.0.0.1:8000/admin/dashboard](http://127.0.0.1:8000/admin/dashboard). A rota `GET /admin/dashboard` se chama `admin.dashboard` e é registrada apenas em `local`. O arquivo de rotas administrativas é carregado pelo grupo `web`, mantendo o middleware do Laravel. [routes/admin.php](../routes/admin.php) · [routes/web.php](../routes/web.php)
+Abra [o dashboard local](http://127.0.0.1:8000/admin/dashboard). A rota `GET /admin/dashboard` se chama `admin.dashboard` e pertence ao grupo `web`. A habilitação em homologação e produção segue as opções de ambiente e o middleware administrativo. [routes/admin.php](../routes/admin.php) · [routes/web.php](../routes/web.php)
 
 Os filtros usam `month` no formato `AAAA-MM` e `unit_id` do catálogo oficial. **Limpar filtros** retorna à competência mais recente e à visão **Todas as unidades**. Competências e unidades desconhecidas retornam HTTP 422 quando as consultas de validação têm sucesso. As operações do painel oferecem competência mensal. Os filtros de intervalo de datas no OpenAPI pertencem às operações de fatos datados.
 
@@ -118,7 +118,7 @@ npm run build
 
 Os testes do painel ficam em `tests/Feature/Admin/`. A [base dos testes administrativos](../tests/Feature/Admin/DashboardTestCase.php) inicializa o Laravel em `local` por padrão e permite testar a restrição em produção. [AdminDashboardTest.php](../tests/Feature/Admin/AdminDashboardTest.php) · [DashboardAnalyticsTest.php](../tests/Feature/Admin/DashboardAnalyticsTest.php)
 
-O [teste do provedor compartilhado](../tests/Unit/JsonMockDataProviderTest.php) permanece em `tests/Unit/` e cobre a leitura e a filtragem das operações. A suíte também verifica seleção de competência e unidade, dados dos gráficos, ranking, metas, origem e cobertura, falhas do mock e acesso restrito a `local`.
+O [teste do provedor mock](../tests/Unit/JsonMockDataProviderTest.php) permanece em `tests/Unit/` e cobre a leitura e a filtragem das operações. A suíte também verifica seleção de competência e unidade, gráficos, ranking, metas, origem e cobertura, falhas dos provedores e acesso por ambiente.
 
 ## Organização do módulo
 
@@ -130,5 +130,5 @@ Os estilos específicos são classes Tailwind nas views administrativas, com pad
 
 - O histórico, as metas e as comparações dependem dos períodos e escopos presentes no mock oficial. Uma competência válida pode ter faturamento disponível e nenhuma comparação oficial de crescimento.
 - A interface identifica a origem sintética e preserva as classificações do catálogo. Despesas, comissões e participações de receita podem estar disponíveis no mock com a fonte AppBarber classificada como `NÃO VALIDADO`.
-- A rota e a leitura do mock estão restritas a `local`. A publicação exige a **autenticação administrativa oficial**, com autorização de acesso ao painel e aos escopos aplicáveis.
-- A publicação também exige o **provedor HTTP oficial**. A implementação futura deverá usar o vínculo de `DubayDataProvider` no contêiner e preservar os identificadores de operação, filtros, envelopes, status e unidades do contrato. A configuração atual registra apenas o driver `mock`.
+- O mock está disponível em `local` e na configuração atual de homologação habilitada. Produção exige o provedor real, habilitação explícita, HTTPS e conta administrativa autorizada.
+- O provedor real usa `DubayDataProvider` para ler as rubricas diárias de uma exportação JSON autorizada. Consulte o contrato, o checklist e o runbook da DUB-003 antes de habilitar o serviço. [Contrato](dubay-exportacao-real-v1.md) · [Checklist](dubay-003-entrega.md) · [Runbook](dubay-003-implantacao.md)
