@@ -1,0 +1,10 @@
+{
+  "versao": 1,
+  "origem": "appbarber",
+  "fuso": "America/Fortaleza",
+  "publicado_em": "2026-12-03T10:00:00-03:00",
+  "periodo": {"inicio": "2026-12-02", "fim": "2026-12-02"},
+  "indicadores_diarios": [
+    {"unidade": "sobral", "data_referencia": "2026-12-02", "indicador": "I090", "fonte": "total_despesas", "valor_centavos": 0, "estado": "real", "coletado_em": "2026-12-03T09:00:00-03:00", "ultima_tentativa_em": "2026-12-03T09:00:00-03:00", "granularidade": "dia", "origem": "appbarber"}
+  ]
+}

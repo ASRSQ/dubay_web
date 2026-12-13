@@ -1,0 +1,11 @@
+{
+  "versao": 1,
+  "origem": "appbarber",
+  "publicado_em": "2026-12-03T13:40:00-03:00",
+  "indicadores_diarios": [
+    {"unidade": "sobral", "data_referencia": "2026-12-02", "indicador": "I090", "valor_centavos": 0, "estado": "real", "coletado_em": "2026-12-03T09:00:00-03:00", "origem": "appbarber"},
+    {"unidade": "sobral", "data_referencia": "2026-12-03", "indicador": "I088", "valor_centavos": null, "estado": "indisponivel", "coletado_em": "2026-12-03T13:00:00-03:00", "origem": "appbarber"},
+    {"unidade": "sobral", "data_referencia": "2026-12-03", "indicador": "I089", "valor_centavos": 173, "estado": "real", "coletado_em": "timestamp-invalido", "origem": "appbarber"},
+    {"unidade": "sobral", "data_referencia": "2026-12-02", "indicador": "I089", "valor_centavos": 9223372036854775807, "estado": "real", "coletado_em": "2026-12-03T08:00:00-03:00", "origem": "appbarber"}
+  ]
+}

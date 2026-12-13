@@ -1,0 +1,25 @@
+{
+  "versao": 1,
+  "origem": "appbarber",
+  "fuso": "America/Fortaleza",
+  "publicado_em": "2026-12-03T10:00:00.123456-03:00",
+  "periodo": {"inicio": "2026-11-30", "fim": "2026-12-02"},
+  "unidades": [
+    {"id": "santa_quiteria", "name": "Santa Quitéria", "timezone": "America/Fortaleza"},
+    {"id": "sobral", "name": "Sobral", "timezone": "America/Fortaleza"}
+  ],
+  "indicadores_diarios": [
+    {"unidade": "santa_quiteria", "data_referencia": "2026-12-01", "indicador": "I083", "fonte": "totais_cartao", "valor_centavos": 891, "estado": "real", "coletado_em": "2026-12-02T09:00:00-03:00", "ultima_tentativa_em": "2026-12-02T09:00:00-03:00", "granularidade": "dia", "origem": "appbarber"},
+    {"unidade": "santa_quiteria", "data_referencia": "2026-12-01", "indicador": "I084", "fonte": "totais_cartao", "valor_centavos": 850, "estado": "real", "coletado_em": "2026-12-02T09:00:00-03:00", "ultima_tentativa_em": "2026-12-02T09:00:00-03:00", "granularidade": "dia", "origem": "appbarber"},
+    {"unidade": "santa_quiteria", "data_referencia": "2026-12-01", "indicador": "I085", "fonte": "totais_cartao", "valor_centavos": 41, "estado": "real", "coletado_em": "2026-12-02T09:00:00-03:00", "ultima_tentativa_em": "2026-12-02T09:00:00-03:00", "granularidade": "dia", "origem": "appbarber"},
+    {"unidade": "santa_quiteria", "data_referencia": "2026-12-02", "indicador": "I090", "fonte": "total_despesas", "valor_centavos": 0, "estado": "real_parcial", "coletado_em": "2026-12-02T10:00:00-03:00", "ultima_tentativa_em": "2026-12-02T10:00:00-03:00", "granularidade": "dia", "origem": "appbarber"},
+    {"unidade": "sobral", "data_referencia": "2026-12-01", "indicador": "I090", "fonte": "total_despesas", "valor_centavos": 1234, "estado": "desatualizado", "coletado_em": "2026-12-01T10:00:00-03:00", "ultima_tentativa_em": "2026-12-02T11:00:00-03:00", "granularidade": "dia", "origem": "appbarber"},
+    {"unidade": "sobral", "data_referencia": "2026-12-02", "indicador": "I088", "fonte": "total_recebimentos", "valor_centavos": null, "estado": "indisponivel", "coletado_em": null, "ultima_tentativa_em": null, "granularidade": "dia", "origem": "appbarber"},
+    {"unidade": "sobral", "data_referencia": "2026-11-30", "indicador": "I089", "fonte": "total_recebimentos", "valor_centavos": 725, "estado": "real", "coletado_em": "2026-12-01T10:00:00-03:00", "ultima_tentativa_em": "2026-12-01T10:00:00-03:00", "granularidade": "dia", "origem": "appbarber"}
+  ],
+  "cobertura": [
+    {"unidade": "santa_quiteria", "data_referencia": "2026-12-01", "fonte": "totais_cartao", "estado": "validada_estrutura", "quantidade": 1, "coletado_em": "2026-12-02T09:00:00-03:00", "duracao_fonte_s": 0.1, "duracao_lote_s": null, "observacao": "Exemplo sintético"},
+    {"unidade": "sobral", "data_referencia": "2026-12-01", "fonte": "comissoes", "estado": "historico_nao_confirmado", "observacao": "Exemplo sintético"},
+    {"unidade": "sobral", "data_referencia": "2026-12-02", "fonte": "agenda", "estado": "sem_coleta_individual", "quantidade": null, "coletado_em": null}
+  ]
+}
