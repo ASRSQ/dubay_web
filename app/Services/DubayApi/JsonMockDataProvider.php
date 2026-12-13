@@ -20,8 +20,8 @@ final class JsonMockDataProvider implements DubayDataProvider
 
     public function fetch(string $operationId, array $filters = []): DubayResult
     {
-        if (! app()->environment('local')) {
-            return $this->error(503, 'SOURCE_UNAVAILABLE', 'O mock Dubay está restrito ao ambiente local.');
+        if (! app()->environment('local') && ! (app()->environment('staging') && config('dubay.homologation_enabled'))) {
+            return $this->error(503, 'SOURCE_UNAVAILABLE', 'O mock Dubay está restrito aos ambientes de desenvolvimento e homologação habilitada.');
         }
 
         try {

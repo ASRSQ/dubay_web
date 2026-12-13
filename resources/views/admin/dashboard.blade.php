@@ -19,6 +19,10 @@
     </header>
 
     <main id="conteudo" tabindex="-1" class="mx-auto min-w-0 max-w-[100rem] px-5 pt-8 pb-12 focus-visible:outline-[#edc88e] sm:px-8 sm:pt-12 lg:px-10 xl:px-14">
+    @if (\Illuminate\Support\Facades\Route::has('admin.diagnostico-financeiro'))
+        <p class="mb-4"><a class="text-[#edc88e] underline" href="{{ route('admin.diagnostico-financeiro') }}">Diagnóstico financeiro (dados reais)</a></p>
+    @endif
+
         <header class="flex min-w-0 flex-wrap items-end justify-between gap-4 rounded-xl border border-[#344d5f] bg-[#162638] p-4 sm:p-5">
             <div class="min-w-0">
                 @if ($simulated)
@@ -85,7 +89,13 @@
 
         <nav aria-label="Seções do painel" class="mt-6 min-w-0">
             <ul data-dashboard-tabs class="flex gap-1.5 overflow-x-auto overscroll-x-contain border-b border-[#30475b]">
-                @foreach (['visao-geral' => 'Visão geral', 'indicadores' => 'Indicadores', 'analise-financeira' => 'Análise financeira', 'ranking-profissionais' => 'Ranking', 'cumprimento-metas' => 'Metas', 'evolucao' => 'Evolução'] as $id => $label)
+                @php
+                    $tabs = ['visao-geral' => 'Visão geral', 'indicadores' => 'Indicadores', 'analise-financeira' => 'Análise financeira', 'ranking-profissionais' => 'Ranking', 'cumprimento-metas' => 'Metas', 'evolucao' => 'Evolução'];
+                    if (isset($financialRubrics)) {
+                        $tabs = ['rubricas-financeiras' => 'Rubricas financeiras'] + $tabs;
+                    }
+                @endphp
+                @foreach ($tabs as $id => $label)
                     <li class="shrink-0">
                         <a id="aba-{{ $id }}" href="#{{ $id }}"
                             class="block whitespace-nowrap border-b-[3px] border-transparent px-4 py-3 text-sm font-bold text-[#a5bdcc] hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#edc88e] aria-selected:border-[#edc88e] aria-selected:text-white motion-safe:transition-colors">
@@ -109,6 +119,10 @@
                 'comparison' => ['id' => 'faturamento-unidades', 'title' => 'Comparativo geral entre unidades', 'detail' => $month ? 'Grupo · faturamento bruto na competência '.$month : 'Grupo · faturamento bruto', 'type' => 'bar', 'rows' => $analytics['comparison'] ?? []],
             ];
         @endphp
+
+        @isset($financialRubrics)
+            @include('admin.dashboard-financial-rubrics')
+        @endisset
 
         @include('admin.dashboard-overview')
 

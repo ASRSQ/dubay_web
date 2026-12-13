@@ -11,8 +11,9 @@ class DashboardController extends Controller
 {
     public function index(Request $request, DubayDataProvider $provider): Response
     {
-        // Revalida o ambiente mesmo se o cache de rotas tiver sido gerado localmente.
-        abort_unless(app()->environment('local'), 404);
+        if (config('dubay.data_driver') === 'real') {
+            return $this->realDashboard($request, $provider);
+        }
 
         $units = $provider->fetch('get_units');
         $unitNames = array_column($units->payload['data'] ?? [], 'name', 'id');
@@ -75,6 +76,76 @@ class DashboardController extends Controller
 
         return response()->view('admin.dashboard', $data + $selection,
             max($history->status, $indicators->status, $insights->status, $units->status, $professionals->status, $monthly->status));
+    }
+
+    private function realDashboard(Request $request, DubayDataProvider $provider): Response
+    {
+        $publication = $provider->fetch('get_indicators');
+        $meta = $publication->payload['meta'];
+        $months = DashboardFinancialRubrics::months($meta['period'] ?? null);
+        $unitNames = [];
+        $filterNotice = null;
+        if ($publication->status === 200) {
+            $units = $provider->fetch('get_units');
+            $unitNames = array_column($units->payload['data'] ?? [], 'name', 'id');
+            if ($units->status !== 200) {
+                foreach (array_column($publication->payload['data'], 'unit_id') as $id) {
+                    $unitNames[$id] = $id;
+                }
+                $filterNotice = ['tone' => 'partial', 'message' => 'Catálogo de unidades indisponível. O filtro usa os códigos presentes na publicação.'];
+            }
+        }
+
+        $requestedMonth = $request->query('month');
+        $requestedUnit = $request->query('unit_id');
+        $validSource = $publication->status === 200;
+        $invalidMonth = $validSource && $request->query->has('month')
+            && (! is_string($requestedMonth) || ! array_key_exists($requestedMonth, $months));
+        $invalidUnit = $validSource && $requestedUnit !== null && $requestedUnit !== ''
+            && (! is_string($requestedUnit) || ! array_key_exists($requestedUnit, $unitNames));
+        $month = $invalidMonth ? null : ($validSource ? ($requestedMonth ?? array_key_first($months)) : null);
+        $unitId = $validSource && ! $invalidUnit && $requestedUnit !== '' ? $requestedUnit : null;
+        $selection = [
+            'months' => $months,
+            'selectedMonth' => $month,
+            'unitOptions' => $unitNames,
+            'selectedUnit' => $unitId,
+            'scopeLabel' => $invalidUnit ? 'Unidade indisponível' : ($unitNames[$unitId] ?? 'Todas as unidades'),
+            'monthError' => $invalidMonth ? 'Selecione uma competência disponível.' : null,
+            'unitError' => $invalidUnit ? 'Selecione uma unidade disponível.' : null,
+            'filterNotice' => $filterNotice,
+            'simulated' => false,
+        ];
+
+        $empty = ['data' => [], 'errors' => []];
+        $data = $this->dashboardData($month, $empty, $empty, [], $unitId);
+        $data['indicatorNotice'] = ['tone' => 'unavailable', 'message' => 'KPIs comerciais sem fonte real validada para este painel.'];
+        $data['financialRubrics'] = [];
+        if (! $validSource) {
+            $data['financialNotice'] = ['tone' => 'error', 'message' => 'Exportação financeira indisponível.'];
+
+            return response()->view('admin.dashboard', $data + $selection, $publication->status);
+        }
+        if ($invalidMonth || $invalidUnit || $month === null) {
+            $data['financialNotice'] = ['tone' => 'unavailable', 'message' => 'Selecione um recorte válido para consultar as rubricas.'];
+
+            return response()->view('admin.dashboard', $data + $selection, 422);
+        }
+
+        $filters = ['month' => $month] + ($unitId === null ? [] : ['unit_id' => $unitId]);
+        $result = $provider->fetch('get_indicators', $filters);
+        if ($result->status !== 200) {
+            $data['financialNotice'] = ['tone' => 'error', 'message' => 'Rubricas financeiras indisponíveis para o recorte.'];
+
+            return response()->view('admin.dashboard', $data + $selection, $result->status);
+        }
+
+        $includedUnits = $unitId === null ? $unitNames : [$unitId => $unitNames[$unitId]];
+        $data['financialRubrics'] = DashboardFinancialRubrics::prepare(
+            $month, $result->payload, $includedUnits, $publication->payload['data'],
+        );
+
+        return response()->view('admin.dashboard', $data + $selection);
     }
 
     /**
