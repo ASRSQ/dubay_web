@@ -6,7 +6,7 @@
         return $values === [] ? null : array_sum($values);
     };
     $clients = $sumMetric('clientes_atendidos');
-    $ticket = $sumMetric('ticket_medio');
+    $ticket = $professionalRankings['professional'] === '' ? null : $sumMetric('ticket_medio');
     $services = $sumMetric('profissionais_servicos_quantidade');
     $products = $sumMetric('profissionais_produtos_valor');
     $activationCount = $sumMetric('ativacoes_quantidade');
@@ -15,7 +15,10 @@
 
 <header class="dubay-overview-title">
     <div><p>UNIDADE SELECIONADA</p><h2>{{ $professionalRankings['unit'] === '' ? 'Visão consolidada' : $professionalRankings['units'][$professionalRankings['unit']] }}</h2></div>
-    <div class="dubay-overview-period">{{ \Carbon\CarbonImmutable::parse($professionalRankings['from'])->format('d/m/Y') }}@if ($professionalRankings['from'] !== $professionalRankings['to']) a {{ \Carbon\CarbonImmutable::parse($professionalRankings['to'])->format('d/m/Y') }}@endif · atualizado {{ $professionalRankings['latest']?->format('d/m/Y H:i') ?? 'indisponível' }}</div>
+    <div class="dubay-overview-period-block">
+        <div class="dubay-overview-period">Atualizado {{ $professionalRankings['latest']?->format('d/m/Y H:i') ?? 'indisponível' }}</div>
+        @include('admin.dashboard-strategic-filters')
+    </div>
 </header>
 
 <section class="dubay-overview-kpis" aria-label="Desempenho da unidade">

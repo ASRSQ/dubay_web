@@ -43,6 +43,12 @@
         .dubay-overview-title p { margin:0 0 .2rem; color:var(--dubay-muted); font-size:.62rem; letter-spacing:.12em; }
         .dubay-overview-title h2 { margin:0; color:var(--dubay-blue); font-size:1.35rem; font-weight:700; }
         .dubay-overview-period { color:var(--dubay-muted); font-size:.72rem; }
+        .dubay-overview-period-block { display:grid; justify-items:end; gap:.3rem; }
+        .dubay-overview-date-filter { align-items:end; gap:.4rem; }
+        .dubay-overview-date-filter label { flex:0 1 8rem; min-width:7rem; color:var(--dubay-muted); font-size:.62rem; }
+        .dubay-overview-date-filter input { min-height:30px; padding:.25rem .4rem; font-size:.68rem; }
+        .dubay-overview-date-filter button { min-height:30px; padding:.3rem .55rem; font-size:.65rem; }
+        .dubay-overview-date-filter .dubay-calendar-reset { align-self:center; color:var(--dubay-muted); font-size:.62rem; }
         .dubay-overview-kpis { display:grid; grid-template-columns:1.35fr repeat(3,minmax(0,1fr)); gap:.7rem; }
         .dubay-overview-kpis article,.dubay-overview-card { min-width:0; padding:1rem; border:1px solid var(--dubay-line); border-radius:7px; background:white; }
         .dubay-overview-kpis article > span { display:block; color:var(--dubay-muted); font-size:.7rem; }
@@ -178,6 +184,8 @@
         @media (max-width: 47.99rem) {
             .dubay-service-charts { grid-template-columns:minmax(0,1fr); }
             .dubay-overview-title { align-items:start; flex-direction:column; }
+            .dubay-overview-period-block { justify-items:start; width:100%; }
+            .dubay-overview-date-filter { flex-wrap:wrap; }
             .dubay-overview-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
             .dubay-overview-kpis .dubay-overview-revenue { grid-column:1/-1; }
             .dubay-overview-grid { grid-template-columns:minmax(0,1fr); }
@@ -223,7 +231,6 @@
                 <h1 class="font-serif text-4xl leading-tight sm:text-5xl">{{ ! empty($professionalRankings) ? 'Visão estratégica' : 'Painel administrativo' }}</h1>
             </div>
             @if (! empty($professionalRankings))
-                    @include('admin.dashboard-strategic-filters')
                     <div class="w-full text-xs text-[#abc0ce]">
                         @if ($professionalRankings['latest'])
                             Última atualização do recorte em {{ $professionalRankings['latest']->format('d/m/Y H:i') }}
