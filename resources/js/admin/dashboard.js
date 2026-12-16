@@ -56,8 +56,8 @@ Chart.register(
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const integer = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const gold = '#edc88e';
-const palette = [gold, '#83bfed', '#67cbb5', '#bbb0ec'];
-const muted = '#c4d2dd';
+const palette = ['#c9a45c', '#082754', '#315887', '#8fa4bf'];
+const muted = '#63738a';
 const money = (cents) => currency.format(cents / 100);
 
 function renderChart(canvas) {
@@ -73,10 +73,30 @@ function renderChart(canvas) {
     const doughnut = type === 'doughnut';
     const line = type === 'line';
     const ticks = { color: muted };
-    const axis = { ticks, grid: { color: '#30475b' } };
+    const axis = { ticks, grid: { color: '#e2e5e9' } };
     const valueAxis = { ...axis, beginAtZero: !line, ticks: { ...ticks, maxTicksLimit: 5, callback: formatValue } };
+    const barValueLabels = {
+        id: 'dubayBarValueLabels',
+        afterDatasetsDraw(chart) {
+            if (chart.config.type !== 'bar') return;
+            const context = chart.ctx;
+            const bars = chart.getDatasetMeta(0).data;
+            context.save();
+            context.font = '600 11px "Instrument Sans", Arial, sans-serif';
+            context.fillStyle = '#082754';
+            context.textAlign = 'left';
+            context.textBaseline = 'middle';
+            chart.data.datasets[0].data.forEach((value, index) => {
+                if (!Number.isFinite(Number(value))) return;
+                const { x, y } = bars[index].tooltipPosition();
+                context.fillText(formatValue(value), x + 6, y);
+            });
+            context.restore();
+        },
+    };
 
     new Chart(canvas, {
+        plugins: [barValueLabels],
         type,
         data: {
             labels: rows.map(({ label }) => label),
@@ -95,6 +115,7 @@ function renderChart(canvas) {
             maintainAspectRatio: false,
             animation: false,
             indexAxis: type === 'bar' ? 'y' : 'x',
+            layout: { padding: { right: type === 'bar' ? 88 : 0 } },
             scales: doughnut ? {} : {
                 x: line ? axis : valueAxis,
                 y: line ? valueAxis : axis,
