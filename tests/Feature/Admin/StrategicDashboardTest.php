@@ -21,6 +21,16 @@ class StrategicDashboardTest extends DashboardTestCase
             'servicos_quantidade' => $report('quantidade', [['Colaborador A', 'Corte teste', '5']]),
             'servicos_valor' => $report('centavos', [['Colaborador A', 'Corte teste', 4500]]),
         ];
+        $santa['servicos_quantidade'] = $report('quantidade', [
+            ['Colaborador A', 'ATIVAÇÃO CABELO 2x', '3'],
+            ['Colaborador A', 'Plano ativação cabelo e barba 2x', '2'],
+            ['Colaborador A', 'Corte teste', '5'],
+        ]);
+        $santa['servicos_valor'] = $report('centavos', [
+            ['Colaborador A', 'ATIVAÇÃO CABELO 2x', 6400],
+            ['Colaborador A', 'Plano ativação cabelo e barba 2x', 3600],
+            ['Colaborador A', 'Corte teste', 4500],
+        ]);
         $sobral = ['clientes_atendidos' => $report('quantidade', [['Colaborador B', null, '0']])];
         file_put_contents($this->snapshot, json_encode(['versao' => 1, 'periodos' => [
             '2026-12-15_2026-12-15' => ['santa_quiteria' => $santa],
@@ -46,8 +56,19 @@ class StrategicDashboardTest extends DashboardTestCase
             ->assertOk()->assertSee('Corte teste')->assertSee('R$ 45,00')->assertSee('2,5')
             ->assertViewHas('professionalRankings', fn ($ranking) =>
                 $ranking['from'] === '2026-12-15' && $ranking['to'] === '2026-12-15'
-                && count($ranking['services']) === 1 && count($ranking['history']) === 1
+                && count($ranking['services']) === 3 && count($ranking['history']) === 1
                 && $ranking['history']['2026-11']['amounts']['servicos_por_cliente'] === '2.50');
+    }
+
+    public function test_professional_summary_includes_all_activation_service_types_and_keeps_recurrence_label(): void
+    {
+        $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15&ranking_unit=santa_quiteria&professional_id=santa_quiteria:42')
+            ->assertOk()->assertSee('Recorrência')->assertSee('Ativações por colaborador')
+            ->assertSee('ATIVAÇÃO CABELO 2x')->assertSee('Plano ativação cabelo e barba 2x')
+            ->assertViewHas('professionalRankings', fn ($ranking) =>
+                $ranking['summary']['santa_quiteria:42']['values']['ativacoes_quantidade'] === 5
+                && $ranking['summary']['santa_quiteria:42']['values']['ativacoes_valor'] === 10000
+                && count($ranking['summary']['santa_quiteria:42']['activations']) === 2);
     }
 
     public function test_missing_day_does_not_inherit_results_from_an_overlapping_interval(): void

@@ -10,6 +10,8 @@
             'servicos_por_cliente' => ['Serviços por cliente', 'quantidade'],
             'profissionais_servicos_quantidade' => ['Serviços', 'quantidade'],
             'profissionais_servicos_valor' => ['Valor em serviços', 'centavos'],
+            'ativacoes_quantidade' => ['Ativações realizadas', 'quantidade'],
+            'ativacoes_valor' => ['Valor em ativações', 'centavos'],
             'profissionais_produtos_quantidade' => ['Produtos', 'quantidade'],
             'profissionais_produtos_valor' => ['Valor em produtos', 'centavos'],
         ];
@@ -23,7 +25,7 @@
 
             return str_ends_with($key, '_valor')
                 ? array_sum($values)
-                : number_format(array_sum($values), 2, '.', '');
+                : number_format(array_sum($values), str_ends_with($key, '_quantidade') ? 0 : 2, '.', '');
         };
         $valueFor = function (array $row, string $key) {
             if ($key !== 'servicos_por_cliente') {
@@ -37,7 +39,7 @@
         };
         $cards = $measures + [
             'faturamento' => ['Faturamento', 'centavos'],
-            'recorrencia' => ['Ativação', 'centavos'],
+            'recorrencia' => ['Recorrência', 'centavos'],
             'extras' => ['Serviços extras', 'centavos'],
             'meta' => ['Atingimento da meta', 'percentual'],
         ];

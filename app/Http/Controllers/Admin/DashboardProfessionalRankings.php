@@ -122,6 +122,12 @@ final class DashboardProfessionalRankings
                 }
             }
         }
+        foreach (self::activationSummary($selectedReports, $unit, $professional) as $key => $activation) {
+            $summary[$key] ??= ['name' => $activation['name'], 'unit' => $activation['unit'], 'values' => []];
+            $summary[$key]['values']['ativacoes_quantidade'] = $activation['quantity'];
+            $summary[$key]['values']['ativacoes_valor'] = $activation['value'];
+            $summary[$key]['activations'] = $activation['items'];
+        }
         uasort($summary, fn (array $a, array $b) =>
             ($b['values']['profissionais_servicos_valor'] ?? -1) <=> ($a['values']['profissionais_servicos_valor'] ?? -1));
 
@@ -189,6 +195,46 @@ final class DashboardProfessionalRankings
         usort($items, fn ($a, $b) => [$a['unit'], $a['name'], $a['item']] <=> [$b['unit'], $b['name'], $b['item']]);
 
         return $items;
+    }
+
+    /** Agrega todos os serviços cujo nome identifica uma ativação, por profissional. */
+    private static function activationSummary(array $reports, string $unit, string $professional): array
+    {
+        $summary = [];
+        foreach ($reports as $unitId => $sources) {
+            if (! isset(self::UNITS[$unitId]) || ($unit !== '' && $unit !== $unitId)) {
+                continue;
+            }
+            foreach ([
+                'servicos_quantidade' => ['field' => 'quantity', 'scale' => 'quantidade'],
+                'servicos_valor' => ['field' => 'value', 'scale' => 'centavos'],
+            ] as $source => $measure) {
+                foreach ($sources[$source]['linhas'] ?? [] as $row) {
+                    $owner = $unitId.':'.$row['id'];
+                    $item = is_string($row['item'] ?? null) ? trim($row['item']) : '';
+                    if (($professional !== '' && $owner !== $professional) || ! self::isActivation($item)) {
+                        continue;
+                    }
+                    $amount = (int) $row['valor'];
+                    $summary[$owner] ??= [
+                        'quantity' => 0, 'value' => 0, 'items' => [],
+                        'name' => $row['nome'], 'unit' => self::UNITS[$unitId],
+                    ];
+                    $summary[$owner][$measure['field']] += $amount;
+                    $summary[$owner]['items'][$item][$measure['field']] =
+                        ($summary[$owner]['items'][$item][$measure['field']] ?? 0) + $amount;
+                }
+            }
+        }
+
+        return $summary;
+    }
+
+    private static function isActivation(string $item): bool
+    {
+        $normalized = strtr(mb_strtolower($item), ['á' => 'a', 'à' => 'a', 'ã' => 'a', 'â' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ç' => 'c']);
+
+        return str_contains($normalized, 'ativac');
     }
 
     private static function monthlyHistory(array $periods, string $unit, string $professional, string $selectedDate): array
