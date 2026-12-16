@@ -37,7 +37,7 @@
         };
         $cards = $measures + [
             'faturamento' => ['Faturamento', 'centavos'],
-            'recorrencia' => ['Recorrência', 'centavos'],
+            'recorrencia' => ['Ativação', 'centavos'],
             'extras' => ['Serviços extras', 'centavos'],
             'meta' => ['Atingimento da meta', 'percentual'],
         ];
@@ -64,7 +64,7 @@
         @if (isset($individual['values']['ticket_medio']))
             <p class="text-xl font-semibold text-[#edc88e]">{{ $format($individual['values']['ticket_medio'], 'centavos') }}</p>
         @endif
-        <p class="text-sm text-[#abc0ce]">Aguardando integração da composição por recorrência, serviços avulsos, extras e produtos.</p>
+        <p class="text-sm text-[#abc0ce]">Aguardando integração da composição por ativação, serviços avulsos, extras e produtos.</p>
     </section>
 
     <section class="dubay-kpi-panel">

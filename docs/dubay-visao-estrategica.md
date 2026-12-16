@@ -19,7 +19,7 @@ A branch reaproveita o layout escuro da Dubay e a organização de filtros, card
 | Recebimentos, cartões e despesas | Parcialmente disponível | Rubricas publicadas pelo coletor financeiro em centavos, por unidade e dia. Permanecem na análise financeira e no detalhe de Configuração. |
 | Faturamento total e individual | Indisponível | A conciliação dos valores globais, recebimentos e comandas ainda precisa ser validada. |
 | Clientes únicos consolidados e ticket médio geral | Indisponível | Precisam de deduplicação no escopo e conciliação com o faturamento. O painel apresenta as medidas individuais quando disponíveis. |
-| Recorrência, receita avulsa, extras e composição do ticket | Indisponível | Faltam classificação validada e denominador comum por escopo. |
+| Ativação, receita avulsa, extras e composição do ticket | Indisponível | Faltam classificação validada e denominador comum por escopo. O rótulo comercial utilizado no painel é Ativação. |
 | Meta, saldo para a meta e ticket alvo | Indisponível no recorte real | O checkout analisado não tem metas reais vinculadas ao snapshot. Nenhuma meta fictícia é aplicada. |
 | Lucro, margem, custo por cliente | Indisponível | Dependem da validação de custos e receitas. |
 | Evolução mensal | Aguardando meses completos | Mostra recortes de mês civil publicados. A média usa apenas valores presentes de períodos elegíveis e preserva zeros confirmados. O lote de 1 a 15 de dezembro de 2026 é parcial. |

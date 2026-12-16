@@ -69,6 +69,6 @@
     </div>
     <div class="grid gap-3 md:grid-cols-2">
         <p class="dubay-executive-unavailable">Faturamento e atingimento de meta aguardam conciliação financeira e metas cadastradas.</p>
-        <p class="dubay-executive-unavailable">Recorrência, serviços extras, ocupação e retorno dependem de novas fontes validadas.</p>
+        <p class="dubay-executive-unavailable">Ativações, serviços extras, ocupação e retorno dependem de novas fontes validadas.</p>
     </div>
 </div>
