@@ -16,6 +16,7 @@
     $compositionItems = array_map(fn ($item) => $item + ['color' => $mixColors[$item['key']] ?? '#D9DEE5'], $composition['items']);
     $compositionChart = array_values(array_filter($compositionItems, fn ($item) => $item['cents'] > 0));
     $mixMax = max(1, ...array_column(array_values(array_filter($compositionItems, fn ($item) => $item['key'] !== 'outros')), 'percent'));
+    $mixCenterTotal = $composition['total'] >= 100000 ? 'R$ '.number_format($composition['total'] / 100000, 1, ',', '.').' mil' : $money($composition['total']);
 @endphp
 
 <header class="dubay-overview-title">
@@ -40,7 +41,7 @@
             <div class="dubay-mix-visual">
                 <div class="dubay-mix-donut">
                     <canvas role="img" aria-label="Composição dos valores por categoria nos rankings" data-chart-type="doughnut" data-chart-legend="false" data-chart="{{ Js::encode($compositionChart) }}"></canvas>
-                    <div><strong>{{ $money($composition['total']) }}</strong><small>Soma dos rankings</small></div>
+                    <div><strong>{{ $mixCenterTotal }}</strong><small>Soma dos rankings</small></div>
                 </div>
                 <ul class="dubay-mix-legend">
                     @foreach ($compositionItems as $item)
