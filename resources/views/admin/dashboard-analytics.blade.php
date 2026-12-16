@@ -15,6 +15,7 @@
 <section id="ranking-profissionais" aria-label="Ranking" class="mt-6 min-w-0 scroll-mt-5">
     @isset($professionalRankings)
         @include('admin.dashboard-real-ranking')
+        @include('admin.dashboard-kpis', ['trackId' => 'faixa-indicadores'])
     @else
         @include('admin.dashboard-ranking', ['panelId' => 'titulo-ranking-profissionais', 'summary' => false])
     @endisset

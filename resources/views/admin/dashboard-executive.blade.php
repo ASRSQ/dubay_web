@@ -45,6 +45,6 @@
     <article class="dubay-overview-card dubay-opportunities">
         <span>INTELIGÊNCIA COMERCIAL</span><h3>Oportunidades do período</h3>
         <p>As ativações e os serviços estão disponíveis por profissional nos detalhes do período.</p>
-        <a href="#indicadores" data-dashboard-tab-link>Explorar indicadores →</a>
+        <a href="#ranking-profissionais" data-dashboard-tab-link>Explorar indicadores →</a>
     </article>
 </section>

@@ -287,13 +287,6 @@
 
         @include('admin.dashboard-overview')
 
-        <section id="indicadores" aria-label="Indicadores" class="mt-6 min-w-0 scroll-mt-5">
-            @if (! empty($professionalRankings))
-                <a class="mb-4 inline-block text-[#edc88e] underline" href="#ranking-profissionais" data-dashboard-tab-link>Ver indicadores por profissional</a>
-            @endif
-            @include('admin.dashboard-kpis', ['trackId' => 'faixa-indicadores'])
-        </section>
-
         @include('admin.dashboard-analytics')
 
         <section id="evolucao" aria-labelledby="titulo-evolucao" class="mt-6 min-w-0 space-y-4 scroll-mt-5">

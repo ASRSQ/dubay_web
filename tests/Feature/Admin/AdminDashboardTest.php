@@ -20,7 +20,7 @@ class AdminDashboardTest extends DashboardTestCase
             ->assertSee('href="#analise-financeira"', false)->assertSee('id="analise-financeira"', false)
             ->assertSee('href="#ranking-profissionais"', false)->assertSee('id="ranking-profissionais"', false)
             ->assertSee('href="#cumprimento-metas"', false)->assertSee('id="cumprimento-metas"', false)
-            ->assertSee('href="#indicadores"', false)->assertSee('href="#evolucao"', false)
+            ->assertSee('href="#evolucao"', false)
             ->assertSee('data-kpi-track', false)->assertSee('data-kpi-previous', false)->assertSee('data-kpi-next', false)
             ->assertSee('12/2025')->assertSee('Dados simulados')->assertSee('Dados fictícios do mock oficial.')
             ->assertViewHas('selectedUnit', null)->assertSee('Visão consolidada')
