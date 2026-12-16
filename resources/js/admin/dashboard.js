@@ -115,3 +115,12 @@ setupDashboardTabs((panel) => {
     chartPanel = panel;
 });
 document.querySelectorAll('[data-kpi-carousel]').forEach(setupIndicatorCarousel);
+
+const meeting = document.querySelector('[data-meeting-toggle]');
+meeting?.addEventListener('click', () => {
+    const active = document.body.dataset.meeting !== 'true';
+    document.body.dataset.meeting = String(active);
+    meeting.setAttribute('aria-pressed', String(active));
+    meeting.textContent = active ? 'Sair do modo reunião' : 'Modo reunião';
+});
+
