@@ -27,7 +27,7 @@
     </div>
 </div>
 
-<dl class="dubay-executive-pulse">
+<dl class="dubay-executive-pulse" aria-label="Indicadores principais">
     @foreach ([
         'clientes_atendidos' => ['Clientes atendidos', 'quantidade'],
         'ticket_medio' => ['Ticket médio individual', 'centavos'],
