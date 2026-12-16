@@ -39,6 +39,38 @@
         .dubay-content .text-[#edc88e] { color: var(--dubay-gold-dark) !important; }
         .dubay-content .bg-[#edc88e] { background: var(--dubay-gold) !important; }
         .dubay-kpi-tile, .dubay-kpi-panel { background: var(--dubay-white); border-color: var(--dubay-line); border-radius: .45rem; box-shadow: 0 2px 8px #0827540a; }
+        .dubay-overview-title { display:flex; align-items:end; justify-content:space-between; gap:1rem; margin:1.15rem 0 .7rem; }
+        .dubay-overview-title p { margin:0 0 .2rem; color:var(--dubay-muted); font-size:.62rem; letter-spacing:.12em; }
+        .dubay-overview-title h2 { margin:0; color:var(--dubay-blue); font-size:1.35rem; font-weight:700; }
+        .dubay-overview-period { color:var(--dubay-muted); font-size:.72rem; }
+        .dubay-overview-kpis { display:grid; grid-template-columns:1.35fr repeat(3,minmax(0,1fr)); gap:.7rem; }
+        .dubay-overview-kpis article,.dubay-overview-card { min-width:0; padding:1rem; border:1px solid var(--dubay-line); border-radius:7px; background:white; }
+        .dubay-overview-kpis article > span { display:block; color:var(--dubay-muted); font-size:.7rem; }
+        .dubay-overview-kpis article > strong { display:block; margin:.35rem 0; color:var(--dubay-blue); font-size:1.45rem; line-height:1.15; font-variant-numeric:tabular-nums; }
+        .dubay-overview-kpis article > small { display:block; color:var(--dubay-muted); font-size:.65rem; }
+        .dubay-overview-kpis .dubay-overview-revenue { display:flex; flex-direction:column; justify-content:center; background:var(--dubay-blue); }
+        .dubay-overview-revenue > span { color:#d8bf86!important; font-size:.62rem!important; letter-spacing:.1em; }
+        .dubay-overview-revenue > strong { color:white!important; font-size:1.65rem!important; }
+        .dubay-overview-revenue > small { color:#dbe4ef!important; }
+        .dubay-overview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; margin-top:.7rem; }
+        .dubay-overview-card { min-height:10.4rem; }
+        .dubay-overview-card h3 { margin:0; color:var(--dubay-blue); font-size:.9rem; font-weight:700; }
+        .dubay-overview-card > p { margin:.15rem 0 .75rem; color:var(--dubay-muted); font-size:.68rem; }
+        .dubay-overview-unavailable { display:flex; min-height:6rem; align-items:center; gap:1rem; color:var(--dubay-muted); font-size:.78rem; }
+        .dubay-overview-unavailable small { font-size:.67rem; }
+        .dubay-neutral-donut { display:block; width:5.25rem; height:5.25rem; flex:none; border:12px solid #e8ebef; border-radius:50%; }
+        .dubay-composition-empty { border-top:1px solid #f1f2f4; padding-top:.7rem; }
+        .dubay-operations-card { display:grid; grid-template-columns:1fr 1fr; align-content:start; }
+        .dubay-operations-card h3 { grid-column:1/-1; margin-bottom:.8rem; }
+        .dubay-operations-card > div { display:grid; gap:.3rem; padding:.3rem .7rem; border-left:1px solid var(--dubay-line); }
+        .dubay-operations-card > div:first-of-type { border:0; padding-left:0; }
+        .dubay-operations-card span { color:var(--dubay-muted); font-size:.68rem; }
+        .dubay-operations-card strong { color:var(--dubay-blue); font-size:1.2rem; }
+        .dubay-opportunities { border-left:3px solid #d8bf86; }
+        .dubay-opportunities > span { color:#9c7e48; font-size:.58rem; letter-spacing:.12em; }
+        .dubay-opportunities h3 { margin:.35rem 0; }
+        .dubay-opportunities a { color:#9c7e48; font-size:.7rem; text-decoration:none; }
+        .dubay-opportunities a:hover { text-decoration:underline; }
         .dubay-service-charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; margin:1rem 0 1.2rem; }
         .dubay-service-chart { min-width:0; padding:.85rem; border:1px solid var(--dubay-line); border-radius:.4rem; background:#fcfcfb; }
         .dubay-service-chart h3 { margin:0 0 .45rem; color:var(--dubay-muted); font-size:.78rem; font-weight:600; }
@@ -145,6 +177,10 @@
         }
         @media (max-width: 47.99rem) {
             .dubay-service-charts { grid-template-columns:minmax(0,1fr); }
+            .dubay-overview-title { align-items:start; flex-direction:column; }
+            .dubay-overview-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .dubay-overview-kpis .dubay-overview-revenue { grid-column:1/-1; }
+            .dubay-overview-grid { grid-template-columns:minmax(0,1fr); }
         }
     </style>
 </head>

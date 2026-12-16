@@ -1,74 +1,50 @@
 @php
     $summary = $professionalRankings['summary'];
-    $money = fn ($cents) => is_numeric($cents) ? \App\Http\Controllers\Admin\DashboardProfessionalRankings::formatValue((int) $cents, 'centavos') : 'Dados indisponíveis';
+    $money = fn ($cents) => is_numeric($cents) ? \App\Http\Controllers\Admin\DashboardProfessionalRankings::formatValue((int) $cents, 'centavos') : 'Indisponível';
     $sumMetric = function (string $metric) use ($summary) {
         $values = array_filter(array_column(array_column($summary, 'values'), $metric), fn ($value) => $value !== null);
         return $values === [] ? null : array_sum($values);
     };
+    $clients = $sumMetric('clientes_atendidos');
+    $ticket = $sumMetric('ticket_medio');
+    $services = $sumMetric('profissionais_servicos_quantidade');
+    $products = $sumMetric('profissionais_produtos_valor');
+    $activationCount = $sumMetric('ativacoes_quantidade');
+    $activationValue = $sumMetric('ativacoes_valor');
 @endphp
-<div class="dubay-executive-hero">
-    <div>
-        <p class="executive-label">Resultado comercial · {{ $professionalRankings['unit'] === '' ? 'Visão consolidada' : $professionalRankings['units'][$professionalRankings['unit']] }}</p>
-        <h2 class="mt-2 text-xl font-semibold">Faturamento realizado</h2>
-        <strong class="mt-2">Dados indisponíveis</strong>
-        <p class="mt-3 text-sm">Aguardando conciliação de recebimentos e comandas para confirmar o faturamento do período.</p>
-    </div>
-    <div class="border-l border-white/20 pl-5">
-        <p class="executive-label">Período consultado</p>
-        <p class="mt-2 text-lg font-semibold">{{ \Carbon\CarbonImmutable::parse($professionalRankings['from'])->format('d/m/Y') }}
-            @if ($professionalRankings['from'] !== $professionalRankings['to'])
-                a {{ \Carbon\CarbonImmutable::parse($professionalRankings['to'])->format('d/m/Y') }}
-            @endif
-        </p>
-        <p class="mt-2 text-sm text-white/75">Meta e projeção aguardam metas configuradas e faturamento validado.</p>
-        @if ($professionalRankings['latest'])
-            <p class="mt-3 text-xs text-white/70">Atualizado {{ $professionalRankings['latest']->format('d/m/Y H:i') }}</p>
-        @endif
-    </div>
-</div>
 
-<dl class="dubay-executive-pulse" aria-label="Indicadores principais">
-    @foreach ([
-        'clientes_atendidos' => ['Clientes atendidos', 'quantidade'],
-        'ticket_medio' => ['Ticket médio individual', 'centavos'],
-        'profissionais_servicos_quantidade' => ['Serviços por profissional', 'quantidade'],
-        'profissionais_produtos_valor' => ['Venda de produtos por profissional', 'centavos'],
-    ] as $key => [$title, $scale])
-        @php($metric = $sumMetric($key))
-        <div>
-            <dt>{{ $title }}</dt>
-            <dd>{{ $metric === null ? 'Indisponível' : \App\Http\Controllers\Admin\DashboardProfessionalRankings::formatValue($metric, $scale) }}</dd>
-        </div>
-    @endforeach
-</dl>
+<header class="dubay-overview-title">
+    <div><p>UNIDADE SELECIONADA</p><h2>{{ $professionalRankings['unit'] === '' ? 'Visão consolidada' : $professionalRankings['units'][$professionalRankings['unit']] }}</h2></div>
+    <div class="dubay-overview-period">{{ \Carbon\CarbonImmutable::parse($professionalRankings['from'])->format('d/m/Y') }}@if ($professionalRankings['from'] !== $professionalRankings['to']) a {{ \Carbon\CarbonImmutable::parse($professionalRankings['to'])->format('d/m/Y') }}@endif · atualizado {{ $professionalRankings['latest']?->format('d/m/Y H:i') ?? 'indisponível' }}</div>
+</header>
 
-<div class="dubay-executive-section">
-    <div class="dubay-executive-heading">
-        <div><h2>De onde vêm os resultados</h2><p>Indicadores individuais somados apenas para profissionais identificados.</p></div>
-        <a class="text-sm underline" href="#ranking-profissionais" data-dashboard-tab-link>Ver equipe</a>
-    </div>
-    <div class="grid gap-3 md:grid-cols-3">
-        @foreach ([
-            ['Profissionais', 'profissionais_servicos_valor', 'Valor em serviços atribuídos', 'R$'],
-            ['Serviços', 'servicos_valor', 'Valor por tipo de serviço', 'R$'],
-            ['Produtos', 'profissionais_produtos_valor', 'Valor em produtos atribuídos', 'R$'],
-        ] as [$label, $metric, $hint, $prefix])
-            @php($value = $sumMetric($metric))
-            <article class="dubay-kpi-tile">
-                <h3>{{ $label }}</h3>
-                <strong>{{ $value === null ? 'Indisponível' : $money($value) }}</strong>
-                <p class="mt-1 text-xs text-[#63738a]">{{ $hint }}</p>
-            </article>
-        @endforeach
-    </div>
-</div>
+<section class="dubay-overview-kpis" aria-label="Desempenho da unidade">
+    <article class="dubay-overview-revenue"><span>FATURAMENTO REALIZADO</span><strong>Indisponível</strong><small>Recebimentos e comandas ainda não conciliados.</small></article>
+    <article><span>Clientes atendidos</span><strong>{{ $clients === null ? 'Indisponível' : number_format($clients, 0, ',', '.') }}</strong></article>
+    <article><span>Ticket médio registrado</span><strong>{{ $ticket === null ? 'Indisponível' : $money($ticket) }}</strong><small>Valor apresentado conforme ranking atual.</small></article>
+    <article><span>Serviços realizados</span><strong>{{ $services === null ? 'Indisponível' : number_format($services, 0, ',', '.') }}</strong></article>
+</section>
 
-<div class="dubay-executive-section">
-    <div class="dubay-executive-heading">
-        <div><h2>Leitura estratégica</h2><p>Disponibilidade e cobertura dos dados no recorte atual.</p></div>
-    </div>
-    <div class="grid gap-3 md:grid-cols-2">
-        <p class="dubay-executive-unavailable">Faturamento e atingimento de meta aguardam conciliação financeira e metas cadastradas.</p>
-        <p class="dubay-executive-unavailable">Ativações, serviços extras, ocupação e retorno dependem de novas fontes validadas.</p>
-    </div>
-</div>
+<section class="dubay-overview-grid" aria-label="Composição e estratégia">
+    <article class="dubay-overview-card">
+        <h3>Motores de faturamento</h3><p>Distribuição da receita da unidade</p>
+        <div class="dubay-overview-unavailable"><span class="dubay-neutral-donut" aria-hidden="true"></span><span>Composição indisponível<br><small>Os valores dos rankings não estão conciliados com o faturamento.</small></span></div>
+    </article>
+    <article class="dubay-overview-card">
+        <h3>Composição estratégica</h3><p>Participação atual versus ideal</p>
+        <div class="dubay-overview-unavailable dubay-composition-empty">Participações por categoria indisponíveis para este recorte.</div>
+    </article>
+</section>
+
+<section class="dubay-overview-grid" aria-label="Operação e oportunidades">
+    <article class="dubay-overview-card dubay-operations-card">
+        <h3>Desempenho operacional</h3>
+        <div><span>Ativações realizadas</span><strong>{{ $activationCount === null ? 'Indisponível' : number_format($activationCount, 0, ',', '.') }}</strong></div>
+        <div><span>Valor registrado em ativações</span><strong>{{ $activationValue === null ? 'Indisponível' : $money($activationValue) }}</strong></div>
+    </article>
+    <article class="dubay-overview-card dubay-opportunities">
+        <span>INTELIGÊNCIA COMERCIAL</span><h3>Oportunidades do período</h3>
+        <p>As ativações e os serviços estão disponíveis por profissional nos detalhes do período.</p>
+        <a href="#indicadores" data-dashboard-tab-link>Explorar indicadores →</a>
+    </article>
+</section>
