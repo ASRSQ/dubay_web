@@ -31,24 +31,41 @@ final class DashboardFinancialRubrics
         return $months;
     }
 
-    public static function prepare(string $month, array $payload, array $unitNames, array $publicationRows): array
+    public static function labels(): array
+    {
+        return array_map(fn (array $rubric) => $rubric[0], self::RUBRICS);
+    }
+
+    public static function prepare(
+        string $month, array $payload, array $unitNames, ?array $range = null, ?string $indicator = null,
+    ): array
     {
         $meta = $payload['meta'];
         $timezone = $meta['timezone'];
         $startOfMonth = CarbonImmutable::parse($month.'-01');
         $first = $startOfMonth->max(CarbonImmutable::parse($meta['period']['from']));
         $last = $startOfMonth->endOfMonth()->startOfDay()->min(CarbonImmutable::parse($meta['period']['to']));
+        if ($range !== null) {
+            $first = CarbonImmutable::parse($range['from']);
+            $last = CarbonImmutable::parse($range['to']);
+        }
         $days = [];
         for ($day = $last; $day >= $first; $day = $day->subDay()) {
             $days[$day->format('Y-m-d')] = $day->format('d/m/Y');
         }
 
-        $observations = collect($payload['data'])->groupBy('unit_id');
-        $coverage = isset($meta['source_coverage']) ? collect($meta['source_coverage'])->groupBy('unidade') : null;
+        $rowsInScope = collect($payload['data'])->whereInStrict('unit_id', array_keys($unitNames));
+        $rowsInRange = $rowsInScope->filter(fn (array $row) => isset($days[$row['period']['from']])
+            && ($indicator === null || $indicator === $row['indicator_id']));
+        $observations = $rowsInRange->groupBy('unit_id');
+        $coverage = isset($meta['source_coverage'])
+            ? collect($meta['source_coverage'])->filter(fn (array $row) => isset($days[$row['data_referencia']]))->groupBy('unidade')
+            : null;
+        $rubrics = $indicator === null ? self::RUBRICS : [$indicator => self::RUBRICS[$indicator]];
         $latest = fn ($rows, string $key) => $rows->pluck($key)
             ->filter()->map(fn (string $timestamp) => CarbonImmutable::parse($timestamp))->max();
         $sourceLastValid = $latest(
-            collect($publicationRows)->whereInStrict('unit_id', array_keys($unitNames)),
+            $rowsInScope,
             'last_valid_collection_at',
         );
 
@@ -69,9 +86,12 @@ final class DashboardFinancialRubrics
                     return $row;
                 }));
             $headers = [];
-            foreach (self::RUBRICS as $code => [$label, $source]) {
+            foreach ($rubrics as $code => [$label, $source]) {
+                $withValues = $rows->where('indicator_id', $code)->filter(fn (array $row) => is_int($row['value']));
                 $headers[$code] = [
                     'label' => $label,
+                    'totalCents' => $withValues->isEmpty() ? null : $withValues->sum('value'),
+                    'confirmedDays' => $withValues->where('source_state', 'real')->count(),
                     'daysWithValues' => $daysWithValues->get($code, 0),
                     'sourceDays' => $sources?->get($source, collect())->unique('data_referencia')->count(),
                 ];
@@ -85,8 +105,8 @@ final class DashboardFinancialRubrics
             'units' => $units,
             'hasCoverage' => $coverage !== null,
             'published' => self::time(CarbonImmutable::parse($meta['published_at']), $timezone),
-            'lastValid' => self::time($latest(collect($payload['data']), 'last_valid_collection_at'), $timezone),
-            'lastAttempt' => self::time($latest(collect($payload['data']), 'last_attempt_at'), $timezone),
+            'lastValid' => self::time($latest($rowsInRange, 'last_valid_collection_at'), $timezone),
+            'lastAttempt' => self::time($latest($rowsInRange, 'last_attempt_at'), $timezone),
             'staleSince' => $sourceLastValid?->lt(now()->subHours(4)) ? self::time($sourceLastValid, $timezone) : null,
             'timezone' => $timezone,
         ];

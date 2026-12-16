@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Services\DubayApi\DubayDataProvider;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\Response;
 
 class DashboardController extends Controller
@@ -105,6 +106,20 @@ class DashboardController extends Controller
             && (! is_string($requestedUnit) || ! array_key_exists($requestedUnit, $unitNames));
         $month = $invalidMonth ? null : ($validSource ? ($requestedMonth ?? array_key_first($months)) : null);
         $unitId = $validSource && ! $invalidUnit && $requestedUnit !== '' ? $requestedUnit : null;
+        $query = $request->query();
+        $customPeriod = ($query['from'] ?? '') !== '' || ($query['to'] ?? '') !== '';
+        $dateValidator = Validator::make($query, [
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $from = is_string($query['from'] ?? null) ? $query['from'] : '';
+        $to = is_string($query['to'] ?? null) ? $query['to'] : '';
+        $invalidDates = $customPeriod && ($dateValidator->fails()
+            || ($validSource && ($from < $meta['period']['from'] || $to > $meta['period']['to']))
+            || ($to > date('Y-m-d', strtotime($from.' +365 days'))));
+        $rubricOptions = DashboardFinancialRubrics::labels();
+        $rubric = $query['indicator_id'] ?? '';
+        $invalidRubric = $rubric !== '' && (! is_string($rubric) || ! isset($rubricOptions[$rubric]));
         $selection = [
             'months' => $months,
             'selectedMonth' => $month,
@@ -114,6 +129,13 @@ class DashboardController extends Controller
             'monthError' => $invalidMonth ? 'Selecione uma competência disponível.' : null,
             'unitError' => $invalidUnit ? 'Selecione uma unidade disponível.' : null,
             'filterNotice' => $filterNotice,
+            'publishedPeriod' => $meta['period'] ?? null,
+            'from' => $from,
+            'to' => $to,
+            'dateError' => $invalidDates ? 'Informe um intervalo de até 366 dias dentro do período publicado.' : null,
+            'rubricOptions' => $rubricOptions,
+            'selectedRubric' => $invalidRubric ? '' : $rubric,
+            'rubricError' => $invalidRubric ? 'Selecione um indicador disponível.' : null,
             'simulated' => false,
         ];
 
@@ -121,28 +143,23 @@ class DashboardController extends Controller
         $data = $this->dashboardData($month, $empty, $empty, [], $unitId);
         $data['indicatorNotice'] = ['tone' => 'unavailable', 'message' => 'KPIs comerciais sem fonte real validada para este painel.'];
         $data['financialRubrics'] = [];
+        $data['professionalRankings'] = DashboardProfessionalRankings::prepare($request, $unitId);
         if (! $validSource) {
             $data['financialNotice'] = ['tone' => 'error', 'message' => 'Exportação financeira indisponível.'];
 
             return response()->view('admin.dashboard', $data + $selection, $publication->status);
         }
-        if ($invalidMonth || $invalidUnit || $month === null) {
+        if ($invalidMonth || $invalidUnit || $invalidDates || $invalidRubric || $month === null) {
             $data['financialNotice'] = ['tone' => 'unavailable', 'message' => 'Selecione um recorte válido para consultar as rubricas.'];
 
             return response()->view('admin.dashboard', $data + $selection, 422);
         }
 
-        $filters = ['month' => $month] + ($unitId === null ? [] : ['unit_id' => $unitId]);
-        $result = $provider->fetch('get_indicators', $filters);
-        if ($result->status !== 200) {
-            $data['financialNotice'] = ['tone' => 'error', 'message' => 'Rubricas financeiras indisponíveis para o recorte.'];
-
-            return response()->view('admin.dashboard', $data + $selection, $result->status);
-        }
-
         $includedUnits = $unitId === null ? $unitNames : [$unitId => $unitNames[$unitId]];
         $data['financialRubrics'] = DashboardFinancialRubrics::prepare(
-            $month, $result->payload, $includedUnits, $publication->payload['data'],
+            $month, $publication->payload, $includedUnits,
+            $customPeriod ? ['from' => $from, 'to' => $to] : null,
+            $rubric === '' ? null : $rubric,
         );
 
         return response()->view('admin.dashboard', $data + $selection);

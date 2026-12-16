@@ -42,7 +42,7 @@
                     <div role="region" aria-labelledby="rubricas-unidade-{{ $loop->index }}" tabindex="0"
                         class="overflow-x-auto overscroll-x-contain rounded-lg border border-[#30475b] focus-visible:outline-[#edc88e]">
                         <table class="w-full min-w-[57rem] border-collapse text-left text-sm">
-                            <caption class="sr-only">Valores e cobertura dos dias publicados na competência selecionada</caption>
+                            <caption class="sr-only">Valores e cobertura dos dias publicados no período selecionado</caption>
                             <thead class="bg-[#1e3245] text-[#c4d2dd]">
                                 <tr>
                                     <th scope="col" class="px-3 py-3 align-top">Data de referência</th>

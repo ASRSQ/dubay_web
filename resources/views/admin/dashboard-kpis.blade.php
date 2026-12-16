@@ -1,3 +1,10 @@
+@if (! empty($professionalRankings))
+    @include('admin.dashboard-strategic-kpis')
+@else
+@if (! empty($financialRubrics['units']))
+    @include('admin.dashboard-financial-summary')
+@endif
+
 <div data-kpi-carousel>
     <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
         <h2 id="titulo-{{ $trackId }}" class="text-xl font-semibold">Indicadores {{ $selectedUnit === null ? 'do grupo' : 'da unidade' }}</h2>
@@ -78,3 +85,5 @@
         </div>
     </div>
 </div>
+
+@endif
