@@ -119,6 +119,7 @@ setupDashboardTabs((panel) => {
     panel.querySelectorAll('canvas[data-chart]').forEach(renderChart);
     chartPanel = panel;
 });
+document.querySelectorAll('.dubay-service-chart canvas[data-chart]').forEach(renderChart);
 document.querySelectorAll('[data-kpi-carousel]').forEach(setupIndicatorCarousel);
 
 const meeting = document.querySelector('[data-meeting-toggle]');
