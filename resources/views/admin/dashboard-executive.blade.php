@@ -11,6 +11,11 @@
     $products = $sumMetric('profissionais_produtos_valor');
     $activationCount = $sumMetric('ativacoes_quantidade');
     $activationValue = $sumMetric('ativacoes_valor');
+    $composition = $professionalRankings['composition'];
+    $mixColors = ['recorrencia' => '#082754', 'extras' => '#C3A369', 'produtos' => '#AFBCCB', 'avulsos' => '#53769F', 'outros' => '#D9DEE5'];
+    $compositionItems = array_map(fn ($item) => $item + ['color' => $mixColors[$item['key']] ?? '#D9DEE5'], $composition['items']);
+    $compositionChart = array_values(array_filter($compositionItems, fn ($item) => $item['cents'] > 0));
+    $mixMax = max(1, ...array_column(array_values(array_filter($compositionItems, fn ($item) => $item['key'] !== 'outros')), 'percent'));
 @endphp
 
 <header class="dubay-overview-title">
@@ -31,11 +36,35 @@
 <section class="dubay-overview-grid" aria-label="Composição e estratégia">
     <article class="dubay-overview-card">
         <h3>Motores de faturamento</h3><p>Distribuição da receita da unidade</p>
-        <div class="dubay-overview-unavailable"><span class="dubay-neutral-donut" aria-hidden="true"></span><span>Composição indisponível<br><small>Os valores dos rankings não estão conciliados com o faturamento.</small></span></div>
+        @if ($compositionChart)
+            <div class="dubay-mix-visual">
+                <div class="dubay-mix-donut">
+                    <canvas role="img" aria-label="Composição dos valores por categoria nos rankings" data-chart-type="doughnut" data-chart-legend="false" data-chart="{{ Js::encode($compositionChart) }}"></canvas>
+                    <div><strong>{{ $money($composition['total']) }}</strong><small>Soma dos rankings</small></div>
+                </div>
+                <ul class="dubay-mix-legend">
+                    @foreach ($compositionItems as $item)
+                        @if ($item['cents'] > 0)
+                            <li><i style="background:{{ $item['color'] }}"></i><span>{{ $item['label'] }}</span><strong>{{ $money($item['cents']) }}</strong><small>{{ number_format($item['percent'], 1, ',', '.') }}%</small></li>
+                        @endif
+                    @endforeach
+                </ul>
+            </div>
+            <p class="dubay-mix-note">Composição dos valores registrados nos rankings. Não equivale ao faturamento conciliado com recebimentos e comandas.</p>
+        @else
+            <div class="dubay-overview-unavailable"><span class="dubay-neutral-donut" aria-hidden="true"></span><span>Sem valores nos rankings para este recorte.</span></div>
+        @endif
     </article>
     <article class="dubay-overview-card">
-        <h3>Composição estratégica</h3><p>Participação atual versus ideal</p>
-        <div class="dubay-overview-unavailable dubay-composition-empty">Participações por categoria indisponíveis para este recorte.</div>
+        <h3>Composição estratégica</h3><p>Participação atual nos rankings</p>
+        <div class="dubay-mix-bars">
+            @foreach ($compositionItems as $item)
+                @if ($item['key'] !== 'outros')
+                    <div class="dubay-mix-bar-row"><span>{{ $item['label'] }}</span><div><i style="width:{{ $mixMax > 0 ? min(100, $item['percent'] / $mixMax * 100) : 0 }}%;background:{{ $item['color'] }}"></i></div><strong>{{ $item['percent'] === null ? '—' : number_format($item['percent'], 1, ',', '.').'%' }}</strong></div>
+                @endif
+            @endforeach
+        </div>
+        <p class="dubay-mix-note">Metas ideais ainda não estão cadastradas. “Outros serviços” aparece na rosca e não foi reclassificado como avulso.</p>
     </article>
 </section>
 

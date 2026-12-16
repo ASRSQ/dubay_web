@@ -31,6 +31,14 @@ class StrategicDashboardTest extends DashboardTestCase
             ['Colaborador A', 'Plano ativação cabelo e barba 2x', 3600],
             ['Colaborador A', 'Corte teste', 4500],
         ]);
+        $santa['categorias_servicos_valor'] = $report('centavos', [
+            ['Colaborador A', 'recorrência', 13000],
+            ['Colaborador A', 'AVULSO', 1000],
+            ['Colaborador A', 'infantil', 500],
+        ]);
+        $santa['profissionais_servicos_valor'] = $report('centavos', [['Colaborador A', null, 14500]]);
+        $santa['profissionais_produtos_valor'] = $report('centavos', [['Colaborador A', null, 600]]);
+        $santa['produtos_valor'] = $report('centavos', [['Colaborador A', 'Produto teste', 600]]);
         $sobral = ['clientes_atendidos' => $report('quantidade', [['Colaborador B', null, '0']])];
         file_put_contents($this->snapshot, json_encode(['versao' => 1, 'periodos' => [
             '2026-12-15_2026-12-15' => ['santa_quiteria' => $santa],
@@ -71,6 +79,18 @@ class StrategicDashboardTest extends DashboardTestCase
                 $ranking['summary']['santa_quiteria:42']['values']['ativacoes_quantidade'] === 5
                 && $ranking['summary']['santa_quiteria:42']['values']['ativacoes_valor'] === 10000
                 && count($ranking['summary']['santa_quiteria:42']['activations']) === 2);
+    }
+
+    public function test_overview_composition_uses_category_and_product_rankings_and_keeps_other_services_separate(): void
+    {
+        $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15&ranking_unit=santa_quiteria')
+            ->assertOk()->assertSee('Soma dos rankings')->assertSee('Outros serviços')
+            ->assertViewHas('professionalRankings', fn ($ranking) =>
+                $ranking['composition']['complete'] === true
+                && $ranking['composition']['total'] === 15100
+                && $ranking['composition']['items'][0]['cents'] === 13000
+                && $ranking['composition']['items'][2]['cents'] === 600
+                && $ranking['composition']['items'][4]['cents'] === 500);
     }
 
     public function test_missing_day_does_not_inherit_results_from_an_overlapping_interval(): void

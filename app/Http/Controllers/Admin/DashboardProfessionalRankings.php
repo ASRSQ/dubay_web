@@ -135,6 +135,7 @@ final class DashboardProfessionalRankings
             'period' => $period, 'from' => $from, 'to' => $to,
             'calendarError' => $calendarError,
             'latest' => self::latest($selectedReports, $unit),
+            'composition' => self::composition($selectedReports, $unit, $professional),
             'history' => self::monthlyHistory($periods, $unit, $professional, $from),
             'services' => self::services($selectedReports, $unit, $professional),
             'units' => self::UNITS, 'unit' => $unit,
@@ -235,6 +236,72 @@ final class DashboardProfessionalRankings
         $normalized = strtr(mb_strtolower($item), ['á' => 'a', 'à' => 'a', 'ã' => 'a', 'â' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ç' => 'c']);
 
         return str_contains($normalized, 'ativac');
+    }
+
+    /** Composição dos valores dos rankings. Não representa faturamento conciliado. */
+    private static function composition(array $reports, string $unit, string $professional): array
+    {
+        $amounts = ['recorrencia' => 0, 'extras' => 0, 'produtos' => 0, 'avulsos' => 0, 'outros' => 0];
+        $complete = true;
+        $includedUnits = 0;
+        foreach ($reports as $unitId => $sources) {
+            if (! isset(self::UNITS[$unitId]) || ($unit !== '' && $unit !== $unitId)) {
+                continue;
+            }
+            $includedUnits++;
+            foreach (['categorias_servicos_valor', 'profissionais_servicos_valor', 'profissionais_produtos_valor', 'produtos_valor'] as $required) {
+                if (! isset($sources[$required]) || ($sources[$required]['omitidas'] ?? 0) > 0) {
+                    $complete = false;
+                }
+            }
+            $categoryTotal = 0;
+            $serviceTotal = 0;
+            $productProfessionalTotal = 0;
+            $productDetailTotal = 0;
+            foreach ($sources['categorias_servicos_valor']['linhas'] ?? [] as $row) {
+                if ($professional !== '' && $unitId.':'.$row['id'] !== $professional) {
+                    continue;
+                }
+                $categoryTotal += (int) $row['valor'];
+                $category = is_string($row['item'] ?? null) ? mb_strtolower(trim($row['item'])) : '';
+                $category = strtr($category, ['á' => 'a', 'à' => 'a', 'ã' => 'a', 'â' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ç' => 'c']);
+                $key = match ($category) {
+                    'recorrencia' => 'recorrencia',
+                    'extra', 'extras' => 'extras',
+                    'avulso', 'avulsos' => 'avulsos',
+                    default => 'outros',
+                };
+                $amounts[$key] += (int) $row['valor'];
+            }
+            foreach ($sources['profissionais_servicos_valor']['linhas'] ?? [] as $row) {
+                if ($professional === '' || $unitId.':'.$row['id'] === $professional) {
+                    $serviceTotal += (int) $row['valor'];
+                }
+            }
+            foreach ($sources['profissionais_produtos_valor']['linhas'] ?? [] as $row) {
+                if ($professional === '' || $unitId.':'.$row['id'] === $professional) {
+                    $amounts['produtos'] += (int) $row['valor'];
+                    $productProfessionalTotal += (int) $row['valor'];
+                }
+            }
+            foreach ($sources['produtos_valor']['linhas'] ?? [] as $row) {
+                if ($professional === '' || $unitId.':'.$row['id'] === $professional) {
+                    $productDetailTotal += (int) $row['valor'];
+                }
+            }
+            if ($categoryTotal !== $serviceTotal || $productProfessionalTotal !== $productDetailTotal) {
+                $complete = false;
+            }
+        }
+
+        $labels = ['recorrencia' => 'Recorrência', 'extras' => 'Serviços extras', 'produtos' => 'Produtos', 'avulsos' => 'Serviços avulsos', 'outros' => 'Outros serviços'];
+        $total = array_sum($amounts);
+        $items = [];
+        foreach ($labels as $key => $label) {
+            $items[] = ['key' => $key, 'label' => $label, 'cents' => $amounts[$key], 'percent' => $total > 0 ? round($amounts[$key] / $total * 100, 2) : null];
+        }
+
+        return ['items' => $items, 'total' => $total, 'complete' => $complete && $includedUnits > 0, 'basis' => 'rankings_appbarber'];
     }
 
     private static function monthlyHistory(array $periods, string $unit, string $professional, string $selectedDate): array

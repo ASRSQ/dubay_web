@@ -64,6 +64,44 @@
         .dubay-overview-card > p { margin:.15rem 0 .75rem; color:var(--dubay-muted); font-size:.68rem; }
         .dubay-overview-unavailable { display:flex; min-height:6rem; align-items:center; gap:1rem; color:var(--dubay-muted); font-size:.78rem; }
         .dubay-overview-unavailable small { font-size:.67rem; }
+        .dubay-mix-visual { display:grid; grid-template-columns:minmax(8.5rem,.75fr) minmax(0,1.4fr); align-items:center; gap:.65rem; min-height:7.5rem; }
+        .dubay-mix-donut { position:relative; width:100%; height:8rem; min-width:0; }
+        .dubay-mix-donut canvas { width:100%!important; height:100%!important; }
+        .dubay-mix-donut > div { position:absolute; inset:0; display:grid; align-content:center; justify-items:center; pointer-events:none; }
+        .dubay-mix-donut > div strong { color:var(--dubay-blue); font-size:.9rem; }
+        .dubay-mix-donut > div small { color:var(--dubay-muted); font-size:.55rem; text-align:center; }
+        .dubay-mix-legend { display:grid; gap:.4rem; margin:0; padding:0; list-style:none; }
+        .dubay-mix-legend li { display:grid; grid-template-columns:9px minmax(4rem,1fr) auto auto; align-items:center; gap:.35rem; font-size:.62rem; }
+        .dubay-mix-legend i { width:8px; height:8px; border-radius:2px; }
+        .dubay-mix-legend span { color:var(--dubay-muted); }
+        .dubay-mix-legend strong { color:var(--dubay-blue); font-size:.62rem; }
+        .dubay-mix-legend small { min-width:2.5rem; color:var(--dubay-muted); text-align:right; }
+        .dubay-mix-note { margin-top:.4rem!important; color:var(--dubay-muted); font-size:.58rem!important; line-height:1.35; }
+        .dubay-mix-bars { display:grid; gap:.7rem; margin-top:1.1rem; }
+        .dubay-mix-bar-row { display:grid; grid-template-columns:6.5rem minmax(0,1fr) 2.8rem; align-items:center; gap:.5rem; font-size:.63rem; }
+        .dubay-mix-bar-row > span { color:var(--dubay-muted); }
+        .dubay-mix-bar-row > div { height:8px; overflow:hidden; background:#f1f2f4; border-radius:8px; }
+        .dubay-mix-bar-row i { display:block; height:100%; border-radius:8px; }
+        .dubay-mix-bar-row > strong { color:var(--dubay-blue); text-align:right; font-size:.65rem; }
+        .dubay-mix-visual { display:grid; grid-template-columns:minmax(8.5rem,.75fr) minmax(0,1.4fr); align-items:center; gap:.65rem; min-height:7.5rem; }
+        .dubay-mix-donut { position:relative; width:100%; height:8rem; min-width:0; }
+        .dubay-mix-donut canvas { width:100%!important; height:100%!important; }
+        .dubay-mix-donut > div { position:absolute; inset:0; display:grid; align-content:center; justify-items:center; pointer-events:none; }
+        .dubay-mix-donut > div strong { color:var(--dubay-blue); font-size:.9rem; }
+        .dubay-mix-donut > div small { color:var(--dubay-muted); font-size:.55rem; text-align:center; }
+        .dubay-mix-legend { display:grid; gap:.4rem; margin:0; padding:0; list-style:none; }
+        .dubay-mix-legend li { display:grid; grid-template-columns:9px minmax(4rem,1fr) auto auto; align-items:center; gap:.35rem; font-size:.62rem; }
+        .dubay-mix-legend i { width:8px; height:8px; border-radius:2px; }
+        .dubay-mix-legend span { color:var(--dubay-muted); }
+        .dubay-mix-legend strong { color:var(--dubay-blue); font-size:.62rem; }
+        .dubay-mix-legend small { min-width:2.5rem; color:var(--dubay-muted); text-align:right; }
+        .dubay-mix-note { margin-top:.4rem!important; color:var(--dubay-muted); font-size:.58rem!important; line-height:1.35; }
+        .dubay-mix-bars { display:grid; gap:.7rem; margin-top:1.1rem; }
+        .dubay-mix-bar-row { display:grid; grid-template-columns:6.5rem minmax(0,1fr) 2.8rem; align-items:center; gap:.5rem; font-size:.63rem; }
+        .dubay-mix-bar-row > span { color:var(--dubay-muted); }
+        .dubay-mix-bar-row > div { height:8px; overflow:hidden; background:#f1f2f4; border-radius:8px; }
+        .dubay-mix-bar-row i { display:block; height:100%; border-radius:8px; }
+        .dubay-mix-bar-row > strong { color:var(--dubay-blue); text-align:right; font-size:.65rem; }
         .dubay-neutral-donut { display:block; width:5.25rem; height:5.25rem; flex:none; border:12px solid #e8ebef; border-radius:50%; }
         .dubay-composition-empty { border-top:1px solid #f1f2f4; padding-top:.7rem; }
         .dubay-operations-card { display:grid; grid-template-columns:1fr 1fr; align-content:start; }
@@ -189,6 +227,8 @@
             .dubay-overview-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
             .dubay-overview-kpis .dubay-overview-revenue { grid-column:1/-1; }
             .dubay-overview-grid { grid-template-columns:minmax(0,1fr); }
+            .dubay-mix-visual { grid-template-columns:minmax(8rem,.8fr) minmax(0,1.2fr); }
+            .dubay-mix-visual { grid-template-columns:minmax(8rem,.8fr) minmax(0,1.2fr); }
         }
     </style>
 </head>

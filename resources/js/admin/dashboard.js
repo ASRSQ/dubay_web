@@ -102,7 +102,7 @@ function renderChart(canvas) {
             labels: rows.map(({ label }) => label),
             datasets: [{
                 data: rows.map(({ cents }) => cents),
-                backgroundColor: line ? gold : rows.map((_, index) => palette[index % palette.length]),
+                backgroundColor: line ? gold : rows.map(({ color }, index) => color || palette[index % palette.length]),
                 borderColor: line ? gold : '#162638',
                 borderWidth: 2,
                 borderRadius: type === 'bar' ? 5 : 0,
@@ -121,7 +121,7 @@ function renderChart(canvas) {
                 y: line ? valueAxis : axis,
             },
             plugins: {
-                legend: { display: doughnut, labels: { color: muted, usePointStyle: true } },
+                legend: { display: doughnut && canvas.dataset.chartLegend !== 'false', labels: { color: muted, usePointStyle: true } },
                 tooltip: {
                     callbacks: {
                     label: ({ raw, label }) => doughnut ? `${label}: ${money(raw)}` : formatValue(raw),
