@@ -54,6 +54,7 @@ Chart.register(
 );
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const integer = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const gold = '#edc88e';
 const palette = [gold, '#83bfed', '#67cbb5', '#bbb0ec'];
 const muted = '#c4d2dd';
@@ -67,11 +68,13 @@ function renderChart(canvas) {
     }
     const rows = JSON.parse(canvas.dataset.chart);
     const type = canvas.dataset.chartType;
+    const scale = canvas.dataset.chartScale || 'centavos';
+    const formatValue = (value) => scale === 'quantidade' ? integer.format(value) : money(value);
     const doughnut = type === 'doughnut';
     const line = type === 'line';
     const ticks = { color: muted };
     const axis = { ticks, grid: { color: '#30475b' } };
-    const moneyAxis = { ...axis, beginAtZero: !line, ticks: { ...ticks, maxTicksLimit: 5, callback: money } };
+    const valueAxis = { ...axis, beginAtZero: !line, ticks: { ...ticks, maxTicksLimit: 5, callback: formatValue } };
 
     new Chart(canvas, {
         type,
@@ -82,6 +85,8 @@ function renderChart(canvas) {
                 backgroundColor: line ? gold : rows.map((_, index) => palette[index % palette.length]),
                 borderColor: line ? gold : '#162638',
                 borderWidth: 2,
+                borderRadius: type === 'bar' ? 5 : 0,
+                maxBarThickness: type === 'bar' ? 34 : undefined,
                 spanGaps: false,
             }],
         },
@@ -91,14 +96,14 @@ function renderChart(canvas) {
             animation: false,
             indexAxis: type === 'bar' ? 'y' : 'x',
             scales: doughnut ? {} : {
-                x: line ? axis : moneyAxis,
-                y: line ? moneyAxis : axis,
+                x: line ? axis : valueAxis,
+                y: line ? valueAxis : axis,
             },
             plugins: {
                 legend: { display: doughnut, labels: { color: muted, usePointStyle: true } },
                 tooltip: {
                     callbacks: {
-                        label: ({ raw, label }) => doughnut ? `${label}: ${money(raw)}` : money(raw),
+                    label: ({ raw, label }) => doughnut ? `${label}: ${money(raw)}` : formatValue(raw),
                     },
                 },
             },

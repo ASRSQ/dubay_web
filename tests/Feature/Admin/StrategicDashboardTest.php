@@ -64,6 +64,8 @@ class StrategicDashboardTest extends DashboardTestCase
     {
         $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15&ranking_unit=santa_quiteria&professional_id=santa_quiteria:42')
             ->assertOk()->assertSee('Recorrência')->assertSee('Ativações por colaborador')
+            ->assertSee('Ativações por tipo · quantidade')->assertSee('10 principais · valor registrado')
+            ->assertSee('data-chart-type="bar"', false)->assertSee('data-chart-scale="quantidade"', false)
             ->assertSee('ATIVAÇÃO CABELO 2x')->assertSee('Plano ativação cabelo e barba 2x')
             ->assertViewHas('professionalRankings', fn ($ranking) =>
                 $ranking['summary']['santa_quiteria:42']['values']['ativacoes_quantidade'] === 5

@@ -39,6 +39,11 @@
         .dubay-content .text-[#edc88e] { color: var(--dubay-gold-dark) !important; }
         .dubay-content .bg-[#edc88e] { background: var(--dubay-gold) !important; }
         .dubay-kpi-tile, .dubay-kpi-panel { background: var(--dubay-white); border-color: var(--dubay-line); border-radius: .45rem; box-shadow: 0 2px 8px #0827540a; }
+        .dubay-service-charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; margin:1rem 0 1.2rem; }
+        .dubay-service-chart { min-width:0; padding:.85rem; border:1px solid var(--dubay-line); border-radius:.4rem; background:#fcfcfb; }
+        .dubay-service-chart h3 { margin:0 0 .45rem; color:var(--dubay-muted); font-size:.78rem; font-weight:600; }
+        .dubay-service-chart-canvas { position:relative; width:100%; min-height:10.5rem; }
+        .dubay-service-chart-canvas canvas { width:100%!important; height:100%!important; }
         .dubay-kpi-tile strong { color: var(--dubay-blue); }
         .dubay-kpi-table thead { background: #edf1f6; color: var(--dubay-blue); }
         .dubay-kpi-table tbody tr { border-color: var(--dubay-line); }
@@ -137,6 +142,9 @@
             .dubay-presentation-actions { position:static; margin:.5rem 0; }
             .dubay-kpi-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
             .dubay-executive-hero { min-height:0; }
+        }
+        @media (max-width: 47.99rem) {
+            .dubay-service-charts { grid-template-columns:minmax(0,1fr); }
         }
     </style>
 </head>
