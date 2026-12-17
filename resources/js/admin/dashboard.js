@@ -69,12 +69,53 @@ function renderChart(canvas) {
     const rows = JSON.parse(canvas.dataset.chart);
     const type = canvas.dataset.chartType;
     const scale = canvas.dataset.chartScale || 'centavos';
-    const formatValue = (value) => scale === 'quantidade' ? integer.format(value) : money(value);
+    const multiDataset = Array.isArray(rows.datasets);
+    const hasNumericData = multiDataset && rows.datasets.some((dataset) => dataset.data.some((value) => Number.isFinite(Number(value)) && value !== null));
+    const formatValue = (value) => scale === 'quantidade' ? integer.format(value) : scale === 'percent' ? `${Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : money(value);
     const doughnut = type === 'doughnut';
     const line = type === 'line';
     const ticks = { color: muted };
     const axis = { ticks, grid: { color: '#e2e5e9' } };
-    const valueAxis = { ...axis, beginAtZero: !line, ticks: { ...ticks, maxTicksLimit: 5, callback: formatValue } };
+    const valueAxis = { ...axis, beginAtZero: !line, max: scale === 'percent' ? 100 : undefined, ticks: { ...ticks, maxTicksLimit: 5, callback: formatValue } };
+    const dailyGoalMarkers = {
+        id: 'dubayDailyGoalMarkers',
+        beforeDatasetsDraw(chart) {
+            if (!Number.isInteger(rows.todayIndex) || rows.todayIndex < 0 || !line) return;
+            const x = chart.scales.x.getPixelForValue(rows.todayIndex);
+            const { top, right, bottom } = chart.chartArea;
+            chart.ctx.save();
+            chart.ctx.fillStyle = 'rgba(195, 163, 105, 0.075)';
+            chart.ctx.fillRect(x, top, right - x, bottom - top);
+            chart.ctx.restore();
+        },
+        afterDatasetsDraw(chart) {
+            if (!Number.isInteger(rows.todayIndex) || rows.todayIndex < 0 || !line) return;
+            const x = chart.scales.x.getPixelForValue(rows.todayIndex);
+            const { top, bottom } = chart.chartArea;
+            chart.ctx.save();
+            chart.ctx.strokeStyle = '#c3a369';
+            chart.ctx.setLineDash([3, 4]);
+            chart.ctx.beginPath();
+            chart.ctx.moveTo(x, top);
+            chart.ctx.lineTo(x, bottom);
+            chart.ctx.stroke();
+            chart.ctx.restore();
+        },
+    };
+    const emptyChartMessage = {
+        id: 'dubayEmptyChartMessage',
+        afterDraw(chart) {
+            if (!multiDataset || hasNumericData || !rows.emptyMessage) return;
+            const { left, right, top, bottom } = chart.chartArea;
+            chart.ctx.save();
+            chart.ctx.fillStyle = muted;
+            chart.ctx.font = '500 14px "Instrument Sans", Arial, sans-serif';
+            chart.ctx.textAlign = 'center';
+            chart.ctx.textBaseline = 'middle';
+            chart.ctx.fillText(rows.emptyMessage, (left + right) / 2, (top + bottom) / 2, right - left - 24);
+            chart.ctx.restore();
+        },
+    };
     const barValueLabels = {
         id: 'dubayBarValueLabels',
         afterDatasetsDraw(chart) {
@@ -96,15 +137,31 @@ function renderChart(canvas) {
     };
 
     new Chart(canvas, {
-        plugins: [barValueLabels],
+        plugins: [barValueLabels, dailyGoalMarkers, emptyChartMessage],
         type,
         data: {
-            labels: rows.map(({ label }) => label),
-            datasets: [{
+            labels: multiDataset ? rows.labels : rows.map(({ label }) => label),
+            datasets: multiDataset ? rows.datasets.map((dataset) => ({
+                label: dataset.label,
+                data: dataset.data,
+                type: dataset.type,
+                borderColor: dataset.color,
+                backgroundColor: dataset.type === 'bar' || type === 'bar' ? `${dataset.color}cc` : `${dataset.color}22`,
+                borderWidth: dataset.borderWidth ?? (line ? 2 : 1),
+                borderDash: dataset.borderDash ?? [],
+                pointRadius: dataset.pointRadius ?? (line ? 3 : 0),
+                tension: line ? 0.25 : 0,
+                borderRadius: dataset.type === 'bar' || type === 'bar' ? 3 : 0,
+                maxBarThickness: dataset.type === 'bar' || type === 'bar' ? 24 : undefined,
+                spanGaps: false,
+            })) : [{
                 data: rows.map(({ cents }) => cents),
                 backgroundColor: line ? gold : rows.map(({ color }, index) => color || palette[index % palette.length]),
-                borderColor: line ? gold : '#162638',
-                borderWidth: 2,
+                borderColor: line ? gold : doughnut ? '#ffffff' : '#162638',
+                borderWidth: doughnut ? 4 : 2,
+                cutout: doughnut ? '76%' : undefined,
+                spacing: doughnut ? 3 : 0,
+                hoverOffset: doughnut ? 5 : 0,
                 borderRadius: type === 'bar' ? 5 : 0,
                 maxBarThickness: type === 'bar' ? 34 : undefined,
                 spanGaps: false,
@@ -115,19 +172,28 @@ function renderChart(canvas) {
             maintainAspectRatio: false,
             animation: false,
             indexAxis: type === 'bar' ? 'y' : 'x',
-            layout: { padding: { right: type === 'bar' ? 88 : 0 } },
-            scales: doughnut ? {} : {
+            layout: { padding: doughnut ? 7 : { right: type === 'bar' ? 88 : 0 } },
+            scales: doughnut ? {} : !hasNumericData ? { x: { display: false }, y: { display: false } } : {
                 x: line ? axis : valueAxis,
                 y: line ? valueAxis : axis,
             },
             plugins: {
-                legend: { display: doughnut && canvas.dataset.chartLegend !== 'false', labels: { color: muted, usePointStyle: true } },
+                legend: { display: (doughnut && canvas.dataset.chartLegend !== 'false') || (multiDataset && rows.datasets.length > 1), labels: { color: muted, usePointStyle: true } },
                 tooltip: {
                     callbacks: {
-                    label: ({ raw, label }) => doughnut ? `${label}: ${money(raw)}` : formatValue(raw),
+                    label: ({ raw, label, dataset }) => `${multiDataset ? `${dataset.label}: ` : doughnut ? `${label}: ` : ''}${raw === null ? 'sem dado' : formatValue(raw)}`,
+                    afterBody: (items) => {
+                        if (!items.length || !rows.details?.[items[0].dataIndex]) return [];
+                        const detail = rows.details[items[0].dataIndex];
+                        const state = ({ real: 'coleta válida', partial: 'coleta parcial', real_parcial: 'coleta parcial', unavailable: 'fonte indisponível', indisponivel: 'fonte indisponível', no_collection: 'sem coleta', scope_unavailable: 'sem detalhe diário neste escopo', outside_selected_range: 'fora do intervalo consultado' })[detail.state] || detail.state;
+                        const lines = [`Data: ${detail.date}`, `Categoria: ${detail.category}`, `Estado: ${state}`];
+                        if (detail.daily !== undefined && detail.daily !== null) lines.push(`No dia: ${formatValue(detail.daily)}`);
+                        if (detail.cumulative !== undefined && detail.cumulative !== null) lines.push(`Acumulado: ${formatValue(detail.cumulative)}`);
+                        return lines;
                     },
                 },
             },
+        },
         },
     });
 }
@@ -143,6 +209,21 @@ setupDashboardTabs((panel) => {
 document.querySelectorAll('.dubay-service-chart canvas[data-chart]').forEach(renderChart);
 document.querySelectorAll('[data-kpi-carousel]').forEach(setupIndicatorCarousel);
 
+document.querySelectorAll('[data-composition-pillar]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const key = button.dataset.compositionPillar;
+        const target = document.querySelector(`#${CSS.escape(button.getAttribute('aria-controls'))}`);
+        const shouldOpen = target?.classList.contains('hidden');
+        document.querySelectorAll('[data-composition-chart-panel]').forEach((panel) => panel.classList.add('hidden'));
+        document.querySelectorAll('[data-composition-pillar]').forEach((item) => item.setAttribute('aria-expanded', 'false'));
+        if (shouldOpen && target) {
+            target.classList.remove('hidden');
+            button.setAttribute('aria-expanded', 'true');
+            target.querySelectorAll('canvas[data-chart]').forEach(renderChart);
+        }
+    });
+});
+
 const meeting = document.querySelector('[data-meeting-toggle]');
 meeting?.addEventListener('click', () => {
     const active = document.body.dataset.meeting !== 'true';
@@ -150,4 +231,86 @@ meeting?.addEventListener('click', () => {
     meeting.setAttribute('aria-pressed', String(active));
     meeting.textContent = active ? 'Sair do modo reunião' : 'Modo reunião';
 });
+
+const goalMetric = document.querySelector('#goal-metric');
+const goalTarget = document.querySelector('[data-goal-target]');
+const goalUnitLabel = document.querySelector('[data-goal-unit-label]');
+const syncGoalInput = () => {
+    const option = goalMetric?.selectedOptions[0];
+    if (!option || !goalTarget) return;
+    goalTarget.step = option.dataset.step || '0.01';
+    goalTarget.max = option.dataset.max || '9999999999.99';
+    if (goalUnitLabel) goalUnitLabel.textContent = option.dataset.unit || '';
+};
+goalMetric?.addEventListener('change', syncGoalInput);
+syncGoalInput();
+
+const goalScopeUnit = document.querySelector('#goal-unit-filter');
+const goalScopeProfessional = document.querySelector('#goal-professional-filter');
+const syncGoalProfessionals = () => {
+    if (!goalScopeUnit || !goalScopeProfessional) return;
+    const unit = goalScopeUnit.value;
+    [...goalScopeProfessional.options].forEach((option) => {
+        if (option.value === 'todos') {
+            option.hidden = false;
+            return;
+        }
+        option.hidden = unit === 'todas' || option.dataset.unit !== unit;
+    });
+    const selected = goalScopeProfessional.selectedOptions[0];
+    if (selected?.hidden) goalScopeProfessional.value = 'todos';
+};
+goalScopeUnit?.addEventListener('change', syncGoalProfessionals);
+syncGoalProfessionals();
+
+const goalWizard = document.querySelector('[data-goal-wizard]');
+if (goalWizard) {
+    const goalUnitSelect = goalWizard.querySelector('#wizard-unit');
+    const goalProfessionalSelect = goalWizard.querySelector('#wizard-professional');
+    const loadProfessionals = async () => {
+        const unit = goalUnitSelect?.value;
+        goalProfessionalSelect.replaceChildren(new Option('Empresa/unidade inteira', 'todos'));
+        if (!unit || unit === 'todas') return;
+        goalProfessionalSelect.disabled = true;
+        goalProfessionalSelect.add(new Option('Carregando profissionais…', ''));
+        try {
+            const url = new URL(goalUnitSelect.dataset.professionalEndpoint, window.location.origin);
+            url.searchParams.set('unit', unit);
+            const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            goalProfessionalSelect.replaceChildren(new Option('Empresa/unidade inteira', 'todos'));
+            for (const person of data.professionals || []) {
+                goalProfessionalSelect.add(new Option(person.label, person.key));
+            }
+            const preferred = goalProfessionalSelect.dataset.selectedProfessional;
+            if ([...goalProfessionalSelect.options].some((option) => option.value === preferred)) {
+                goalProfessionalSelect.value = preferred;
+            }
+        } catch {
+            goalProfessionalSelect.replaceChildren(new Option('Não foi possível carregar; tente novamente', 'todos'));
+        } finally {
+            goalProfessionalSelect.disabled = false;
+        }
+    };
+    goalUnitSelect?.addEventListener('change', loadProfessionals);
+    const clients = goalWizard.querySelector('[data-estimate-clients]');
+    const ticket = goalWizard.querySelector('[data-estimate-ticket]');
+    const revenue = goalWizard.querySelector('[data-estimated-revenue]');
+    const pillarInputs = [...goalWizard.querySelectorAll('[data-pillar-percent]')];
+    const pillarTotal = goalWizard.querySelector('[data-pillar-total]');
+    const moneyBR = (value) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+    const refreshGoalPreview = () => {
+        const clientCount = Number(clients?.value);
+        const ticketValue = Number(ticket?.value);
+        revenue.textContent = clients?.value && ticket?.value ? moneyBR(clientCount * ticketValue) : 'Preencha clientes e ticket médio';
+        const total = pillarInputs.reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+        pillarTotal.textContent = `${total.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+        pillarTotal.closest('p')?.classList.toggle('text-red-700', total > 100.00001);
+        const submit = goalWizard.querySelector('button[type="submit"]');
+        if (submit) submit.disabled = total > 100.00001;
+    };
+    [clients, ticket, ...pillarInputs].forEach((input) => input?.addEventListener('input', refreshGoalPreview));
+    refreshGoalPreview();
+}
 

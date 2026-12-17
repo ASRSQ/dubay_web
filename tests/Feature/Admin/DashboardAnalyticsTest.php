@@ -33,11 +33,14 @@ class DashboardAnalyticsTest extends DashboardTestCase
         $this->assertSame(5, (int) $dom->evaluate('count('.$overview.'//*[@data-kpi-track]/article)'));
         $this->assertSame(1, (int) $dom->evaluate('count('.$overview.'//*[@role="meter"])'));
         $this->assertSame(3, (int) $dom->evaluate('count('.$overview.'//tbody/tr)'));
-        $this->assertSame(['1', '1', '3'], array_map(
+        $expectedRevenue = collect($payload['data'])->whereNotNull('professional_id')
+            ->sortByDesc('gross_cents')->take(3)->pluck('gross_cents')
+            ->map(fn ($cents) => 'R$ '.number_format($cents / 100, 2, ',', '.'))->values()->all();
+        $this->assertSame($expectedRevenue, array_map(
             fn (\DOMNode $node) => trim($node->textContent),
             iterator_to_array($dom->query($overview.'//tbody/tr/td[1]')),
         ));
-        foreach (['ranking-profissionais', 'cumprimento-metas', 'analise-financeira', 'evolucao'] as $id) {
+        foreach (['profissionais', 'cumprimento-metas', 'analise-financeira', 'evolucao'] as $id) {
             $this->assertGreaterThan(0, $dom->evaluate('count('.$overview.'//a[@data-dashboard-tab-link][@href="#'.$id.'"])'));
         }
         foreach (['faturamento-mensal', 'composicao-receitas', 'faturamento-unidades'] as $id) {
@@ -77,7 +80,7 @@ class DashboardAnalyticsTest extends DashboardTestCase
             $rows = collect($provider->fetch('get_dashboard', ['month' => $month])->payload['data'])->keyBy('scope_id');
             $group = $rows['mock-group'];
             $data = $this->get('/admin/dashboard?month='.$month)->assertOk()
-                ->assertSee('Evolução do faturamento bruto')->assertSee('Ranking dos profissionais')
+                ->assertSee('Evolução do faturamento bruto')->assertSee('Desempenho dos profissionais')
                 ->assertSee('Cumprimento das metas')->assertSee('data-chart-type="doughnut"', false)
                 ->assertSee('role="meter"', false)->assertSee('aria-valuenow="100"', false)
                 ->assertSee('aria-valuetext="'.number_format($group['target_attainment_percent'], 2, ',', '.').'%"', false)

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminGoal;
+use App\Models\AdminProfessionalWorkday;
 use App\Services\DubayApi\DubayDataProvider;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -144,6 +146,36 @@ class DashboardController extends Controller
         $data['indicatorNotice'] = ['tone' => 'unavailable', 'message' => 'KPIs comerciais sem fonte real validada para este painel.'];
         $data['financialRubrics'] = [];
         $data['professionalRankings'] = DashboardProfessionalRankings::prepare($request, $unitId);
+        $data['dailyFinancialObservations'] = array_values(array_filter(
+            $publication->payload['data'] ?? [],
+            fn (array $row) => ($row['indicator_id'] ?? null) === 'I088',
+        ));
+        $unitQuery = $request->query();
+        unset($unitQuery['professional_id']);
+        $unitRequest = Request::create('/admin/dashboard', 'GET', $unitQuery);
+        $data['unitRankings'] = DashboardProfessionalRankings::prepare($unitRequest, $unitId);
+        $data['goalEditor'] = $this->goalEditorData($request, $unitId, $month, $data['professionalRankings']);
+        $scheduleUnit = $request->query('schedule_unit', $unitId ?? ($data['professionalRankings']['unit'] ?? null));
+        if (! in_array($scheduleUnit, ['santa_quiteria', 'sobral'], true)) $scheduleUnit = null;
+        $schedulePeriod = $request->query('schedule_period', $data['goalEditor']['period']);
+        if (! is_string($schedulePeriod) || ! preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])$/D', $schedulePeriod)) {
+            $schedulePeriod = now('America/Fortaleza')->format('Y-m');
+        }
+        $scheduleProfessionals = [];
+        if ($scheduleUnit !== null) {
+            $scheduleRequest = Request::create('/admin/dashboard', 'GET', array_merge($request->query(), ['unit_id' => $scheduleUnit]));
+            $scheduleProfessionals = DashboardProfessionalRankings::prepare($scheduleRequest, $scheduleUnit)['professionals'] ?? [];
+        }
+        $data['workdaySettings'] = [
+            'unit' => $scheduleUnit,
+            'period' => $schedulePeriod,
+            'professionals' => $scheduleProfessionals,
+            'weekdays' => AdminProfessionalWorkday::query()->where('unit_id', $scheduleUnit)->where('period', $schedulePeriod)
+                ->get()->mapWithKeys(fn ($row) => [$row->professional_key => $row->weekdays])->all(),
+            'allWeekdays' => AdminProfessionalWorkday::query()->where('period', $schedulePeriod)
+                ->get()->mapWithKeys(fn ($row) => [$row->professional_key => $row->weekdays])->all(),
+            'defaultWeekdays' => AdminProfessionalWorkday::DEFAULT_WEEKDAYS,
+        ];
         if (! $validSource) {
             $data['financialNotice'] = ['tone' => 'error', 'message' => 'Exportação financeira indisponível.'];
 
@@ -161,8 +193,67 @@ class DashboardController extends Controller
             $customPeriod ? ['from' => $from, 'to' => $to] : null,
             $rubric === '' ? null : $rubric,
         );
-
         return response()->view('admin.dashboard', $data + $selection);
+    }
+
+    private function goalEditorData(Request $request, ?string $dashboardUnit, ?string $dashboardMonth, array $rankings): array
+    {
+        $query = $request->query();
+        $period = $query['goal_period'] ?? $dashboardMonth ?? now('America/Fortaleza')->format('Y-m');
+        if (! is_string($period) || ! preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])$/D', $period)) {
+            $period = $dashboardMonth ?? now('America/Fortaleza')->format('Y-m');
+        }
+        $unit = $query['goal_unit'] ?? ($dashboardUnit ?? 'todas');
+        if (! is_string($unit) || ! array_key_exists($unit, AdminGoal::UNITS)) {
+            $unit = $dashboardUnit ?? 'todas';
+        }
+        $actualPeriod = $query['date_from'] ?? $query['ranking_from'] ?? $dashboardMonth;
+        $actualPeriod = is_string($actualPeriod) && preg_match('/^[0-9]{4}-[0-9]{2}/', $actualPeriod)
+            ? substr($actualPeriod, 0, 7)
+            : null;
+        $actualUnit = $dashboardUnit ?? 'todas';
+        $professional = $request->query('professional_id', 'todos');
+        if (! is_string($professional) || $professional === '') {
+            $professional = 'todos';
+        }
+        $actualProfessional = $professional !== 'todos' ? $professional : 'todos';
+        $managerProfessional = $query['goal_professional'] ?? 'todos';
+        if (! is_string($managerProfessional) || $managerProfessional === '') {
+            $managerProfessional = 'todos';
+        }
+        $professionals = [];
+        if ($unit !== 'todas') {
+            $candidateRequest = Request::create('/admin/dashboard', 'GET', array_merge($query, ['unit_id' => $unit]));
+            $professionals = DashboardProfessionalRankings::prepare($candidateRequest, $unit)['professionals'] ?? [];
+        }
+        if ($managerProfessional !== 'todos' && ! isset($professionals[$managerProfessional])) {
+            $managerProfessional = 'todos';
+        }
+        $managerUnit = $unit;
+        if ($managerProfessional !== 'todos') {
+            $managerUnit = explode(':', $managerProfessional, 2)[0];
+        }
+        $appliedUnit = $actualProfessional === 'todos' ? $actualUnit : explode(':', $actualProfessional, 2)[0];
+
+        return [
+            'period' => $period,
+            'unit' => $managerUnit,
+            'professional' => $managerProfessional,
+            'units' => AdminGoal::UNITS,
+            'professionals' => $professionals,
+            'metrics' => AdminGoal::METRICS,
+            'existing' => AdminGoal::query()->where('period', $period)->where('unit_id', $managerUnit)
+                ->where('professional_key', $managerProfessional)->get()->keyBy('metric_key')->map(fn ($goal) => $goal->target_value)->all(),
+            'goals' => AdminGoal::query()->where('period', $period)->where('unit_id', $managerUnit)
+                ->where('professional_key', $managerProfessional)
+                ->orderBy('metric_key')->get(),
+            'applied' => AdminGoal::query()->where('period', $period)->where('unit_id', $appliedUnit)
+                ->where('professional_key', $actualProfessional)->get()->keyBy('metric_key'),
+            'unitApplied' => $actualPeriod === $period
+                ? AdminGoal::query()->where('period', $period)->where('unit_id', $actualUnit)
+                    ->where('professional_key', 'todos')->get()->keyBy('metric_key')
+                : collect(),
+        ];
     }
 
     /**

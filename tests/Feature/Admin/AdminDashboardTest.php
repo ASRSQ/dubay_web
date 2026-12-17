@@ -18,7 +18,7 @@ class AdminDashboardTest extends DashboardTestCase
 
         $response = $this->get('/admin/dashboard')->assertOk()->assertViewIs('admin.dashboard')
             ->assertSee('href="#analise-financeira"', false)->assertSee('id="analise-financeira"', false)
-            ->assertSee('href="#ranking-profissionais"', false)->assertSee('id="ranking-profissionais"', false)
+            ->assertSee('href="#profissionais"', false)->assertSee('id="profissionais"', false)
             ->assertSee('href="#cumprimento-metas"', false)->assertSee('id="cumprimento-metas"', false)
             ->assertSee('href="#evolucao"', false)
             ->assertSee('data-kpi-track', false)->assertSee('data-kpi-previous', false)->assertSee('data-kpi-next', false)

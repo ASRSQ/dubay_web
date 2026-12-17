@@ -12,15 +12,16 @@
     @endif
 </section>
 
-<section id="ranking-profissionais" aria-label="Ranking" class="mt-6 min-w-0 scroll-mt-5">
+<section id="profissionais" aria-label="Profissionais" class="mt-6 min-w-0 scroll-mt-5">
     @isset($professionalRankings)
         @include('admin.dashboard-real-ranking')
-        @include('admin.dashboard-kpis', ['trackId' => 'faixa-indicadores'])
     @else
-        @include('admin.dashboard-ranking', ['panelId' => 'titulo-ranking-profissionais', 'summary' => false])
+        @include('admin.dashboard-ranking', ['panelId' => 'titulo-profissionais', 'summary' => false])
     @endisset
 </section>
 
-<section id="cumprimento-metas" aria-label="Metas" class="mt-6 min-w-0 scroll-mt-5">
-    @include('admin.dashboard-targets', ['panelId' => 'titulo-cumprimento-metas', 'summary' => false])
-</section>
+@if (! isset($professionalRankings))
+    <section id="cumprimento-metas" aria-label="Metas" class="mt-6 min-w-0 scroll-mt-5">
+        @include('admin.dashboard-targets', ['panelId' => 'titulo-cumprimento-metas', 'summary' => false])
+    </section>
+@endif

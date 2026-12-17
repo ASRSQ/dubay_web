@@ -2,11 +2,11 @@
     @if (is_string($selectedUnit ?? null) && $selectedUnit !== '')
         <input type="hidden" name="unit_id" value="{{ $selectedUnit }}">
     @endif
-    <label for="ranking-from">De
-        <input id="ranking-from" name="ranking_from" type="date" value="{{ $professionalRankings['from'] }}">
+    <label for="overview-date-from">De
+        <input id="overview-date-from" name="date_from" type="date" value="{{ $professionalRankings['from'] }}">
     </label>
-    <label for="ranking-to">Até
-        <input id="ranking-to" name="ranking_to" type="date" value="{{ $professionalRankings['to'] }}">
+    <label for="overview-date-to">Até
+        <input id="overview-date-to" name="date_to" type="date" value="{{ $professionalRankings['to'] }}">
     </label>
     <button type="submit">Aplicar período</button>
     <a class="dubay-calendar-reset" href="{{ route('admin.dashboard', array_filter(['unit_id' => $selectedUnit ?? null])) }}#visao-geral">Último período coletado</a>

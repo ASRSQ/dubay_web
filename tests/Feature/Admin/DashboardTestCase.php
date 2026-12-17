@@ -11,10 +11,18 @@ abstract class DashboardTestCase extends TestCase
 {
     protected string $environment = 'local';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->artisan('migrate:fresh', ['--force' => true]);
+    }
+
     public function createApplication(): Application
     {
         $app = require Application::inferBasePath().'/bootstrap/app.php';
-        $app->afterBootstrapping(LoadConfiguration::class, fn ($app) => $app->detectEnvironment(fn () => $this->environment));
+        $app->afterBootstrapping(LoadConfiguration::class, function ($app) {
+            $app->detectEnvironment(fn () => $this->environment);
+        });
         $app->make(Kernel::class)->bootstrap();
 
         return $app;

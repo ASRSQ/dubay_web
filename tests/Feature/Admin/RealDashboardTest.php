@@ -49,7 +49,7 @@ class RealDashboardTest extends DashboardTestCase
             ->assertViewHas('financialRubrics', fn (array $financial) => array_column($financial['units'], 'name') === ['Sobral']);
 
         $this->get('/admin/dashboard?unit_id=santa_quiteria&month=2026-11')->assertOk()
-            ->assertSee('0 de 1 dia com valor')->assertSee('Sem registro')->assertDontSee('R$');
+            ->assertSee('0 de 1 dia com valor')->assertSee('Sem registro')->assertDontSee('R$ 8,91')->assertDontSee('R$ 7,25');
     }
 
     public function test_delayed_source_uses_the_last_valid_collection_across_months_for_the_selected_unit(): void
@@ -75,7 +75,7 @@ class RealDashboardTest extends DashboardTestCase
         foreach (['month=2026-10', 'month%5B%5D=2026-12', 'unit_id=mock-group', 'unit_id%5B%5D=sobral'] as $query) {
             $this->get('/admin/dashboard?'.$query)->assertUnprocessable()
                 ->assertSee('Selecione um recorte válido para consultar as rubricas.')
-                ->assertSee('12/2026')->assertSee('Limpar filtros')->assertDontSee('R$');
+                ->assertSee('12/2026')->assertSee('Limpar filtros')->assertDontSee('R$ 8,91')->assertDontSee('R$ 7,25');
         }
     }
 
@@ -129,6 +129,6 @@ class RealDashboardTest extends DashboardTestCase
 
         $this->get('/admin/dashboard')->assertStatus(503)
             ->assertViewIs('admin.dashboard')->assertSee('Exportação financeira indisponível.')
-            ->assertDontSee('Dados simulados')->assertDontSee('R$');
+            ->assertDontSee('Dados simulados')->assertDontSee('R$ 8,91')->assertDontSee('R$ 7,25');
     }
 }

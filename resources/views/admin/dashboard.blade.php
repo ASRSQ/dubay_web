@@ -64,44 +64,28 @@
         .dubay-overview-card > p { margin:.15rem 0 .75rem; color:var(--dubay-muted); font-size:.68rem; }
         .dubay-overview-unavailable { display:flex; min-height:6rem; align-items:center; gap:1rem; color:var(--dubay-muted); font-size:.78rem; }
         .dubay-overview-unavailable small { font-size:.67rem; }
-        .dubay-mix-visual { display:grid; grid-template-columns:minmax(8.5rem,.75fr) minmax(0,1.4fr); align-items:center; gap:.65rem; min-height:7.5rem; }
-        .dubay-mix-donut { position:relative; width:100%; height:8rem; min-width:0; }
+        .dubay-mix-visual { display:grid; grid-template-columns:minmax(11.5rem,.9fr) minmax(0,1.25fr); align-items:center; gap:1.15rem; min-height:13rem; }
+        .dubay-mix-donut { position:relative; width:100%; height:12rem; min-width:0; }
         .dubay-mix-donut canvas { width:100%!important; height:100%!important; }
-        .dubay-mix-donut > div { position:absolute; inset:0; display:grid; align-content:center; justify-items:center; pointer-events:none; }
-        .dubay-mix-donut > div strong { color:var(--dubay-blue); font-size:.9rem; }
-        .dubay-mix-donut > div small { color:var(--dubay-muted); font-size:.55rem; text-align:center; }
-        .dubay-mix-legend { display:grid; gap:.4rem; margin:0; padding:0; list-style:none; }
-        .dubay-mix-legend li { display:grid; grid-template-columns:9px minmax(4rem,1fr) auto auto; align-items:center; gap:.35rem; font-size:.62rem; }
-        .dubay-mix-legend i { width:8px; height:8px; border-radius:2px; }
+        .dubay-mix-donut > div { position:absolute; inset:0; display:grid; align-content:center; justify-items:center; gap:.12rem; padding:1.75rem; pointer-events:none; text-align:center; }
+        .dubay-mix-donut > div strong { color:var(--dubay-blue); font-size:clamp(.85rem,1.15vw,1.05rem); line-height:1.1; white-space:nowrap; font-variant-numeric:tabular-nums; }
+        .dubay-mix-donut > div small { color:var(--dubay-muted); font-size:.55rem; line-height:1.2; }
+        .dubay-mix-donut > div small:first-child { color:var(--dubay-gold-dark); font-size:.48rem; font-weight:700; letter-spacing:.12em; }
+        .dubay-mix-legend { display:grid; gap:.65rem; margin:0; padding:0; list-style:none; }
+        .dubay-mix-legend li { display:grid; grid-template-columns:10px minmax(4rem,1fr) auto auto; align-items:center; gap:.45rem; font-size:.67rem; }
+        .dubay-mix-legend i { width:9px; height:9px; border-radius:50%; box-shadow:0 0 0 3px #f4f6f8; }
         .dubay-mix-legend span { color:var(--dubay-muted); }
-        .dubay-mix-legend strong { color:var(--dubay-blue); font-size:.62rem; }
-        .dubay-mix-legend small { min-width:2.5rem; color:var(--dubay-muted); text-align:right; }
-        .dubay-mix-note { margin-top:.4rem!important; color:var(--dubay-muted); font-size:.58rem!important; line-height:1.35; }
-        .dubay-mix-bars { display:grid; gap:.7rem; margin-top:1.1rem; }
-        .dubay-mix-bar-row { display:grid; grid-template-columns:6.5rem minmax(0,1fr) 2.8rem; align-items:center; gap:.5rem; font-size:.63rem; }
+        .dubay-mix-legend strong { color:var(--dubay-blue); font-size:.67rem; font-variant-numeric:tabular-nums; }
+        .dubay-mix-legend small { min-width:2.8rem; color:var(--dubay-muted); text-align:right; font-size:.61rem; }
+        .dubay-mix-note { margin-top:.7rem!important; color:var(--dubay-muted); font-size:.62rem!important; line-height:1.45; }
+        .dubay-mix-bars { display:grid; gap:.9rem; margin-top:1.35rem; }
+        .dubay-mix-bar-row { display:grid; grid-template-columns:6.3rem minmax(0,1fr) 2.8rem 4.5rem; align-items:center; gap:.5rem; font-size:.63rem; }
         .dubay-mix-bar-row > span { color:var(--dubay-muted); }
-        .dubay-mix-bar-row > div { height:8px; overflow:hidden; background:#f1f2f4; border-radius:8px; }
+        .dubay-mix-bar-row > div { position:relative; height:8px; background:#f1f2f4; border-radius:8px; }
         .dubay-mix-bar-row i { display:block; height:100%; border-radius:8px; }
+        .dubay-mix-bar-row b { position:absolute; top:-3px; height:14px; width:2px; background:var(--dubay-blue); box-shadow:0 0 0 1px white; }
         .dubay-mix-bar-row > strong { color:var(--dubay-blue); text-align:right; font-size:.65rem; }
-        .dubay-mix-visual { display:grid; grid-template-columns:minmax(8.5rem,.75fr) minmax(0,1.4fr); align-items:center; gap:.65rem; min-height:7.5rem; }
-        .dubay-mix-donut { position:relative; width:100%; height:8rem; min-width:0; }
-        .dubay-mix-donut canvas { width:100%!important; height:100%!important; }
-        .dubay-mix-donut > div { position:absolute; inset:0; display:grid; align-content:center; justify-items:center; pointer-events:none; }
-        .dubay-mix-donut > div strong { color:var(--dubay-blue); font-size:.9rem; }
-        .dubay-mix-donut > div small { color:var(--dubay-muted); font-size:.55rem; text-align:center; }
-        .dubay-mix-legend { display:grid; gap:.4rem; margin:0; padding:0; list-style:none; }
-        .dubay-mix-legend li { display:grid; grid-template-columns:9px minmax(4rem,1fr) auto auto; align-items:center; gap:.35rem; font-size:.62rem; }
-        .dubay-mix-legend i { width:8px; height:8px; border-radius:2px; }
-        .dubay-mix-legend span { color:var(--dubay-muted); }
-        .dubay-mix-legend strong { color:var(--dubay-blue); font-size:.62rem; }
-        .dubay-mix-legend small { min-width:2.5rem; color:var(--dubay-muted); text-align:right; }
-        .dubay-mix-note { margin-top:.4rem!important; color:var(--dubay-muted); font-size:.58rem!important; line-height:1.35; }
-        .dubay-mix-bars { display:grid; gap:.7rem; margin-top:1.1rem; }
-        .dubay-mix-bar-row { display:grid; grid-template-columns:6.5rem minmax(0,1fr) 2.8rem; align-items:center; gap:.5rem; font-size:.63rem; }
-        .dubay-mix-bar-row > span { color:var(--dubay-muted); }
-        .dubay-mix-bar-row > div { height:8px; overflow:hidden; background:#f1f2f4; border-radius:8px; }
-        .dubay-mix-bar-row i { display:block; height:100%; border-radius:8px; }
-        .dubay-mix-bar-row > strong { color:var(--dubay-blue); text-align:right; font-size:.65rem; }
+        .dubay-mix-bar-row > small { color:var(--dubay-muted); font-size:.58rem; text-align:right; white-space:nowrap; }
         .dubay-neutral-donut { display:block; width:5.25rem; height:5.25rem; flex:none; border:12px solid #e8ebef; border-radius:50%; }
         .dubay-composition-empty { border-top:1px solid #f1f2f4; padding-top:.7rem; }
         .dubay-operations-card { display:grid; grid-template-columns:1fr 1fr; align-content:start; }
@@ -227,8 +211,13 @@
             .dubay-overview-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
             .dubay-overview-kpis .dubay-overview-revenue { grid-column:1/-1; }
             .dubay-overview-grid { grid-template-columns:minmax(0,1fr); }
-            .dubay-mix-visual { grid-template-columns:minmax(8rem,.8fr) minmax(0,1.2fr); }
-            .dubay-mix-visual { grid-template-columns:minmax(8rem,.8fr) minmax(0,1.2fr); }
+            .dubay-mix-visual { grid-template-columns:minmax(10rem,.9fr) minmax(0,1.1fr); gap:.8rem; }
+            .dubay-mix-bar-row { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:'label actual' 'bar meta'; gap:.35rem .55rem; }
+            .dubay-mix-bar-row > button,.dubay-mix-bar-row > span { grid-area:label; min-width:0; overflow-wrap:anywhere; }
+            .dubay-mix-bar-row > div { grid-area:bar; }
+            .dubay-mix-bar-row > strong { grid-area:actual; }
+            .dubay-mix-bar-row > small { grid-area:meta; min-width:0; max-width:100%; text-align:right; white-space:normal; line-height:1.25; }
+            .dubay-mix-bar-row > small > span { white-space:normal; }
         }
     </style>
 </head>
@@ -248,7 +237,7 @@
                 <ul class="dubay-unit-list">
                     @foreach (['' => 'Todas as unidades'] + $unitOptions as $id => $label)
                         <li>
-                            <a href="{{ route('admin.dashboard', array_filter(['month' => $selectedMonth, 'unit_id' => $id, 'from' => $from ?? '', 'to' => $to ?? '', 'indicator_id' => $selectedRubric ?? '', 'ranking_from' => $professionalRankings['from'] ?? null, 'ranking_to' => $professionalRankings['to'] ?? null])) }}"
+                            <a href="{{ route('admin.dashboard', array_filter(['month' => $selectedMonth, 'unit_id' => $id, 'from' => $from ?? '', 'to' => $to ?? '', 'indicator_id' => $selectedRubric ?? '', 'date_from' => $professionalRankings['from'] ?? null, 'date_to' => $professionalRankings['to'] ?? null])) }}"
                                 @if (($professionalRankings['unit'] ?? $selectedUnit ?? '') === $id && ! $unitError) aria-current="page" @endif>
                                 {{ $label }}
                             </a>
@@ -295,8 +284,8 @@
             <ul data-dashboard-tabs class="dubay-dashboard-tabs flex gap-1.5 overflow-x-auto overscroll-x-contain border-b border-[#30475b]">
                 @php
                     $tabs = ! empty($professionalRankings)
-                        ? ['visao-geral' => 'Visão geral', 'analise-financeira' => 'Financeiro', 'ranking-profissionais' => 'Profissionais', 'evolucao' => 'Histórico']
-                        : ['visao-geral' => 'Visão geral', 'indicadores' => 'Indicadores', 'analise-financeira' => 'Financeiro', 'ranking-profissionais' => 'Ranking', 'cumprimento-metas' => 'Metas', 'evolucao' => 'Evolução'];
+                        ? ['visao-geral' => 'Visão geral', 'analise-financeira' => 'Financeiro', 'profissionais' => 'Profissionais', 'metas' => 'Metas', 'evolucao' => 'Histórico']
+                        : ['visao-geral' => 'Visão geral', 'indicadores' => 'Indicadores', 'analise-financeira' => 'Financeiro', 'profissionais' => 'Profissionais', 'cumprimento-metas' => 'Metas', 'evolucao' => 'Evolução'];
                     if (isset($financialRubrics)) {
                         $tabs = empty($professionalRankings)
                             ? ['rubricas-financeiras' => 'Rubricas financeiras'] + $tabs
@@ -342,8 +331,12 @@
             @endisset
             @include('admin.dashboard-trends', ['panelId' => 'titulo-evolucao', 'summary' => false])
         </section>
+        @if (isset($goalEditor))
+            @include('admin.dashboard-goals')
+        @endif
         @if (isset($financialRubrics) && ! empty($professionalRankings))
             <section id="configuracao" aria-label="Configuração" class="mt-6 min-w-0 scroll-mt-5">
+                @include('admin.dashboard-workdays')
                 @include('admin.dashboard-financial-filters')
                 @include('admin.dashboard-financial-rubrics')
                 @if (\Illuminate\Support\Facades\Route::has('admin.diagnostico-financeiro'))

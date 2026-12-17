@@ -7,16 +7,19 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ProductionDashboardAccessTest extends TestCase
 {
-    use RefreshDatabase;
-
     private const DASHBOARD = 'https://localhost/admin/dashboard';
 
     private const DIAGNOSTICS = 'https://localhost/admin/diagnostico-financeiro';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->artisan('migrate:fresh', ['--force' => true]);
+    }
 
     public function createApplication(): Application
     {
@@ -78,6 +81,55 @@ class ProductionDashboardAccessTest extends TestCase
 
         config(['dubay.diagnostics_financial_path' => base_path('tests/Fixtures/Dubay/missing.synthetic.json')]);
         $this->get(self::DIAGNOSTICS)->assertStatus(503);
+    }
+
+    public function test_admin_can_create_update_and_remove_a_monthly_goal(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        User::factory()->create(['email' => 'admin@dubay.test', 'password' => 'test-password']);
+        $payload = [
+            'goal_unit' => 'santa_quiteria',
+            'professional_key' => 'todos',
+            'goal_period' => '2026-12',
+            'metric_key' => 'recorrencia_participacao',
+            'target_value' => '50',
+        ];
+
+        $this->withBasicAuth('admin@dubay.test', 'test-password')
+            ->from(self::DASHBOARD.'?goal_period=2026-12&goal_unit=santa_quiteria')
+            ->post('https://localhost/admin/metas', array_replace($payload, ['target_value' => '120']))
+            ->assertSessionHasErrors('target_value');
+        $this->assertDatabaseCount('admin_goals', 0);
+
+        $this->withBasicAuth('admin@dubay.test', 'test-password')->post('https://localhost/admin/metas', $payload)
+            ->assertRedirectContains('goal_period=2026-12');
+        $this->assertDatabaseHas('admin_goals', ['unit_id' => 'santa_quiteria', 'period' => '2026-12', 'metric_key' => 'recorrencia_participacao', 'target_value' => '50.00']);
+
+        $this->withBasicAuth('admin@dubay.test', 'test-password')
+            ->from(self::DASHBOARD.'?goal_period=2026-12&goal_unit=santa_quiteria')
+            ->post('https://localhost/admin/metas', array_replace($payload, ['metric_key' => 'extras_participacao', 'target_value' => '60']))
+            ->assertSessionHasErrors('target_value');
+        $this->assertDatabaseCount('admin_goals', 1);
+
+        $this->post('https://localhost/admin/metas', array_replace($payload, ['target_value' => '55']))
+            ->assertRedirectContains('goal_period=2026-12');
+        $this->assertDatabaseCount('admin_goals', 1);
+        $this->assertDatabaseHas('admin_goals', ['metric_key' => 'recorrencia_participacao', 'target_value' => '55.00']);
+
+        $goal = \App\Models\AdminGoal::firstOrFail();
+        $this->delete('https://localhost/admin/metas/'.$goal->id)->assertRedirectContains('goal_period=2026-12');
+        $this->assertDatabaseCount('admin_goals', 0);
+    }
+
+    public function test_goals_are_protected_and_their_section_is_available_to_the_admin(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->post('https://localhost/admin/metas', [])->assertUnauthorized();
+        User::factory()->create(['email' => 'admin@dubay.test', 'password' => 'test-password']);
+
+        $this->withBasicAuth('admin@dubay.test', 'test-password')->get(self::DASHBOARD)
+            ->assertOk()->assertSee('id="metas"', false)->assertSee('Metas da Dubay')
+            ->assertSee('Salvar meta')->assertSee('Todas as unidades');
     }
 
     public function test_rate_limit_applies_to_the_production_routes(): void

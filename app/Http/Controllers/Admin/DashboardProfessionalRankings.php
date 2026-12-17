@@ -42,8 +42,8 @@ final class DashboardProfessionalRankings
         $query = $request->query();
         $period = self::selection($query['ranking_period'] ?? null, $periods, array_key_first($periods));
         [$from, $to] = explode('_', $period);
-        $customFrom = $query['ranking_from'] ?? '';
-        $customTo = $query['ranking_to'] ?? '';
+        $customFrom = $query['date_from'] ?? $query['ranking_from'] ?? '';
+        $customTo = $query['date_to'] ?? $query['ranking_to'] ?? '';
         $calendarError = null;
         if ($customFrom !== '' || $customTo !== '') {
             $to = $customTo === '' ? $customFrom : $customTo;
@@ -58,7 +58,7 @@ final class DashboardProfessionalRankings
 
         $key = $from.'_'.$to;
         $selectedReports = $calendarError === null ? ($periods[$key] ?? []) : [];
-        $unit = self::selection($query['ranking_unit'] ?? $dashboardUnit, ['' => 'Todas as unidades'] + self::UNITS, '');
+        $unit = self::selection($dashboardUnit ?? $query['unit_id'] ?? $query['ranking_unit'] ?? null, ['' => 'Todas as unidades'] + self::UNITS, '');
         $metric = self::selection($query['ranking_metric'] ?? null, self::METRICS, 'clientes_atendidos');
 
         $professionals = [];
@@ -71,6 +71,7 @@ final class DashboardProfessionalRankings
 
             foreach ($reports as $report) {
                 foreach ($report['linhas'] as $row) {
+                    if (self::isReceptionist($row['nome'] ?? '')) continue;
                     $professionals[$unitId.':'.$row['id']] = $row['nome'].' · '.self::UNITS[$unitId];
                 }
             }
@@ -88,6 +89,7 @@ final class DashboardProfessionalRankings
                     'omitted' => $report['omitidas'],
                 ];
                 foreach ($report['linhas'] as $row) {
+                    if (self::isReceptionist($row['nome'] ?? '')) continue;
                     $entries[] = $row + [
                         'key' => $unitId.':'.$row['id'],
                         'unit' => self::UNITS[$unitId],
@@ -113,6 +115,7 @@ final class DashboardProfessionalRankings
             foreach (['clientes_atendidos', 'ticket_medio', 'profissionais_servicos_quantidade', 'profissionais_servicos_valor',
                 'profissionais_produtos_quantidade', 'profissionais_produtos_valor'] as $name) {
                 foreach ($reports[$name]['linhas'] ?? [] as $row) {
+                    if (self::isReceptionist($row['nome'] ?? '')) continue;
                     $key = $unitId.':'.$row['id'];
                     if ($professional !== '' && $key !== $professional) {
                         continue;
@@ -131,16 +134,35 @@ final class DashboardProfessionalRankings
         uasort($summary, fn (array $a, array $b) =>
             ($b['values']['profissionais_servicos_valor'] ?? -1) <=> ($a['values']['profissionais_servicos_valor'] ?? -1));
 
+        $professionalComposition = [];
+        foreach ($professionals as $key => $label) {
+            $mix = self::composition($selectedReports, $unit, $key);
+            foreach ($mix['items'] as $item) {
+                if ($item['key'] === 'outros' || $item['percent'] === null) continue;
+                $professionalComposition[$item['key']][] = [
+                    'label' => preg_replace('/\s+·\s+.+$/u', '', $label),
+                    'cents' => $item['percent'],
+                    'color' => '#082754',
+                ];
+            }
+        }
+        foreach ($professionalComposition as &$rows) {
+            usort($rows, fn (array $left, array $right) => $left['cents'] <=> $right['cents']);
+        }
+        unset($rows);
+
         return [
             'period' => $period, 'from' => $from, 'to' => $to,
             'calendarError' => $calendarError,
             'latest' => self::latest($selectedReports, $unit),
             'composition' => self::composition($selectedReports, $unit, $professional),
+            'ticketAverage' => self::weightedTicketAverage($selectedReports, $unit, $professional),
             'history' => self::monthlyHistory($periods, $unit, $professional, $from),
             'services' => self::services($selectedReports, $unit, $professional),
             'units' => self::UNITS, 'unit' => $unit,
             'metrics' => self::METRICS, 'metric' => $metric,
             'professionals' => $professionals, 'professional' => $professional,
+            'professionalComposition' => $professionalComposition,
             'entries' => $entries, 'sources' => $sources, 'summary' => $summary,
         ];
     }
@@ -304,6 +326,51 @@ final class DashboardProfessionalRankings
         return ['items' => $items, 'total' => $total, 'complete' => $complete && $includedUnits > 0, 'basis' => 'rankings_appbarber'];
     }
 
+    /** Média dos tickets informados pelo AppBarber, ponderada pelos clientes de cada profissional. */
+    private static function weightedTicketAverage(array $reports, string $unit, string $professional): ?int
+    {
+        $weightedTotal = 0;
+        $clientTotal = 0;
+        $includedUnits = 0;
+
+        foreach ($reports as $unitId => $sources) {
+            if (! isset(self::UNITS[$unitId]) || ($unit !== '' && $unit !== $unitId)) {
+                continue;
+            }
+            $includedUnits++;
+            $clientsReport = $sources['clientes_atendidos'] ?? null;
+            $ticketReport = $sources['ticket_medio'] ?? null;
+            if (! is_array($clientsReport) || ! is_array($ticketReport)
+                || ($clientsReport['omitidas'] ?? 0) > 0 || ($ticketReport['omitidas'] ?? 0) > 0) {
+                return null;
+            }
+
+            $tickets = [];
+            foreach ($ticketReport['linhas'] ?? [] as $row) {
+                $tickets[(string) ($row['id'] ?? '')] = (int) ($row['valor'] ?? 0);
+            }
+            foreach ($clientsReport['linhas'] ?? [] as $row) {
+                $id = (string) ($row['id'] ?? '');
+                if ($professional !== '' && $unitId.':'.$id !== $professional) {
+                    continue;
+                }
+                $clients = (int) ($row['valor'] ?? 0);
+                if ($clients === 0) {
+                    continue;
+                }
+                if (! array_key_exists($id, $tickets)) {
+                    return null;
+                }
+                $weightedTotal += $tickets[$id] * $clients;
+                $clientTotal += $clients;
+            }
+        }
+
+        return $includedUnits > 0 && $clientTotal > 0
+            ? (int) round($weightedTotal / $clientTotal)
+            : null;
+    }
+
     private static function monthlyHistory(array $periods, string $unit, string $professional, string $selectedDate): array
     {
         $columns = [];
@@ -337,6 +404,7 @@ final class DashboardProfessionalRankings
                     continue;
                 }
                 foreach ($sources[$metric]['linhas'] ?? [] as $row) {
+                    if (self::isReceptionist($row['nome'] ?? '')) continue;
                     if ($professional === '' || $unitId.':'.$row['id'] === $professional) {
                         $values[$metric] = ($values[$metric] ?? 0) + $row['valor'];
                     }
@@ -348,6 +416,9 @@ final class DashboardProfessionalRankings
         if ($rate !== null) {
             $values['servicos_por_cliente'] = $rate;
         }
+        if (isset($values['ticket_medio'], $values['clientes_atendidos'])) {
+            $values['receita_estimada_centavos'] = (int) round($values['ticket_medio'] * $values['clientes_atendidos']);
+        }
 
         return $values;
     }
@@ -355,6 +426,14 @@ final class DashboardProfessionalRankings
     private static function selection(mixed $value, array $options, string $default): string
     {
         return is_string($value) && array_key_exists($value, $options) ? $value : $default;
+    }
+
+    private static function isReceptionist(mixed $name): bool
+    {
+        if (! is_string($name)) return false;
+        $firstName = preg_split('/\s+/u', mb_strtolower(trim($name)))[0] ?? '';
+
+        return in_array($firstName, ['erica', 'érica'], true);
     }
 
     public static function servicesPerClient(int|string|null $services, int|string|null $clients): ?string

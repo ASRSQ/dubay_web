@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\AdminGoal;
+
 class StrategicDashboardTest extends DashboardTestCase
 {
     private string $snapshot;
@@ -17,6 +19,7 @@ class StrategicDashboardTest extends DashboardTestCase
         ];
         $santa = [
             'clientes_atendidos' => $report('quantidade', [['Colaborador A', null, '2']]),
+            'ticket_medio' => $report('centavos', [['Colaborador A', null, 8500]]),
             'profissionais_servicos_quantidade' => $report('quantidade', [['Colaborador A', null, '5']]),
             'servicos_quantidade' => $report('quantidade', [['Colaborador A', 'Corte teste', '5']]),
             'servicos_valor' => $report('centavos', [['Colaborador A', 'Corte teste', 4500]]),
@@ -39,7 +42,10 @@ class StrategicDashboardTest extends DashboardTestCase
         $santa['profissionais_servicos_valor'] = $report('centavos', [['Colaborador A', null, 14500]]);
         $santa['profissionais_produtos_valor'] = $report('centavos', [['Colaborador A', null, 600]]);
         $santa['produtos_valor'] = $report('centavos', [['Colaborador A', 'Produto teste', 600]]);
-        $sobral = ['clientes_atendidos' => $report('quantidade', [['Colaborador B', null, '0']])];
+        $sobral = [
+            'clientes_atendidos' => $report('quantidade', [['Colaborador B', null, '0']]),
+            'ticket_medio' => $report('centavos', [['Colaborador B', null, 15000]]),
+        ];
         file_put_contents($this->snapshot, json_encode(['versao' => 1, 'periodos' => [
             '2026-12-15_2026-12-15' => ['santa_quiteria' => $santa],
             '2026-12-01_2026-12-15' => ['santa_quiteria' => $santa, 'sobral' => $sobral],
@@ -71,8 +77,8 @@ class StrategicDashboardTest extends DashboardTestCase
     public function test_professional_summary_includes_all_activation_service_types_and_keeps_recurrence_label(): void
     {
         $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15&ranking_unit=santa_quiteria&professional_id=santa_quiteria:42')
-            ->assertOk()->assertSee('Recorrência')->assertSee('Ativações por colaborador')
-            ->assertSee('Ativações por tipo · quantidade')->assertSee('10 principais · valor registrado')
+            ->assertOk()->assertSee('Recorrência')->assertSee('Ativações por profissional')
+            ->assertSee('Ativações por tipo')->assertSee('Serviços mais realizados')
             ->assertSee('data-chart-type="bar"', false)->assertSee('data-chart-scale="quantidade"', false)
             ->assertSee('ATIVAÇÃO CABELO 2x')->assertSee('Plano ativação cabelo e barba 2x')
             ->assertViewHas('professionalRankings', fn ($ranking) =>
@@ -81,10 +87,38 @@ class StrategicDashboardTest extends DashboardTestCase
                 && count($ranking['summary']['santa_quiteria:42']['activations']) === 2);
     }
 
+    public function test_receptionist_is_excluded_from_professional_selection_lists(): void
+    {
+        $snapshot = json_decode(file_get_contents($this->snapshot), true);
+        $snapshot['periodos']['2026-12-01_2026-12-15']['santa_quiteria']['clientes_atendidos']['linhas'][] = [
+            'id' => 'reception-1', 'nome' => 'Érica Viera', 'item' => null, 'valor' => '8',
+        ];
+        file_put_contents($this->snapshot, json_encode($snapshot));
+
+        $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15&ranking_unit=santa_quiteria')
+            ->assertOk()->assertDontSee('Érica Viera')
+            ->assertViewHas('professionalRankings', fn ($ranking) => ! isset($ranking['professionals']['santa_quiteria:reception-1']));
+    }
+
+    public function test_admin_can_save_monthly_workdays_for_a_professional(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->post('/admin/configuracao/dias-trabalho', [
+            'schedule_unit' => 'santa_quiteria',
+            'schedule_period' => '2026-12',
+            'schedules' => ['santa_quiteria:42' => ['0', '1', '2', '3', '4']],
+        ])->assertRedirectContains('schedule_period=2026-12');
+
+        $this->assertDatabaseHas('admin_professional_workdays', [
+            'unit_id' => 'santa_quiteria', 'professional_key' => 'santa_quiteria:42',
+            'period' => '2026-12', 'weekdays' => '[1,2,3,4]',
+        ]);
+    }
+
     public function test_overview_composition_uses_category_and_product_rankings_and_keeps_other_services_separate(): void
     {
         $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15&ranking_unit=santa_quiteria')
-            ->assertOk()->assertSee('Soma dos rankings')->assertSee('Outros serviços')
+            ->assertOk()->assertSee('SOMA NO PERÍODO')->assertSee('Outros serviços')
             ->assertViewHas('professionalRankings', fn ($ranking) =>
                 $ranking['composition']['complete'] === true
                 && $ranking['composition']['total'] === 15100
@@ -93,10 +127,93 @@ class StrategicDashboardTest extends DashboardTestCase
                 && $ranking['composition']['items'][4]['cents'] === 500);
     }
 
+    public function test_overview_uses_ticket_ranking_and_weights_by_reported_clients(): void
+    {
+        $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15')
+            ->assertOk()->assertSee('R$ 85,00')
+            ->assertViewHas('professionalRankings', fn ($ranking) => $ranking['ticketAverage'] === 8500);
+    }
+
+    public function test_composition_goals_are_applied_to_the_overview_for_matching_unit_and_month(): void
+    {
+        AdminGoal::create([
+            'unit_id' => 'santa_quiteria', 'period' => '2026-12',
+            'metric_key' => 'recorrencia_participacao', 'target_value' => '50',
+        ]);
+
+        $this->get('/admin/dashboard?date_from=2026-12-01&date_to=2026-12-15&unit_id=santa_quiteria&goal_period=2026-12&goal_unit=santa_quiteria')
+            ->assertOk()->assertSee('Meta 50,0%')->assertSee('Metas da Dubay')
+            ->assertViewHas('goalEditor.applied', fn ($goals) => $goals->has('recorrencia_participacao'));
+    }
+
+    public function test_financial_money_goals_are_saved_separately_from_pillar_share_percentages(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->post(route('admin.goals.store', [
+            'unit_id' => 'santa_quiteria', 'date_from' => '2026-12-01', 'date_to' => '2026-12-15',
+        ]), [
+            'goal_unit' => 'santa_quiteria', 'professional_key' => 'santa_quiteria:42', 'goal_period' => '2026-12',
+            'goals' => ['receita_meta' => '7000', 'extras_valor_meta' => '1200', 'extras_participacao' => '20'],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('admin_goals', [
+            'unit_id' => 'santa_quiteria', 'professional_key' => 'santa_quiteria:42', 'period' => '2026-12',
+            'metric_key' => 'receita_meta', 'target_value' => '7000.00',
+        ]);
+        $this->assertDatabaseHas('admin_goals', [
+            'unit_id' => 'santa_quiteria', 'professional_key' => 'santa_quiteria:42', 'period' => '2026-12',
+            'metric_key' => 'extras_valor_meta', 'target_value' => '1200.00',
+        ]);
+        $this->assertDatabaseHas('admin_goals', [
+            'unit_id' => 'santa_quiteria', 'professional_key' => 'santa_quiteria:42', 'period' => '2026-12',
+            'metric_key' => 'extras_participacao', 'target_value' => '20.00',
+        ]);
+    }
+
+    public function test_professional_goal_is_scoped_and_realized_percent_is_visible(): void
+    {
+        AdminGoal::create([
+            'unit_id' => 'todas', 'professional_key' => 'todos', 'period' => '2026-12',
+            'metric_key' => 'recorrencia_participacao', 'target_value' => '40',
+        ]);
+        AdminGoal::create([
+            'unit_id' => 'santa_quiteria', 'professional_key' => 'todos', 'period' => '2026-12',
+            'metric_key' => 'recorrencia_participacao', 'target_value' => '50',
+        ]);
+        AdminGoal::create([
+            'unit_id' => 'santa_quiteria', 'professional_key' => 'santa_quiteria:42', 'period' => '2026-12',
+            'metric_key' => 'recorrencia_participacao', 'target_value' => '61',
+        ]);
+
+        $this->get('/admin/dashboard?date_from=2026-12-01&date_to=2026-12-15&unit_id=santa_quiteria&professional_id=santa_quiteria:42&goal_period=2026-12&goal_unit=santa_quiteria&goal_professional=santa_quiteria:42')
+            ->assertOk()->assertSee('61,0%')->assertSee('Evolução financeira e esforço para a meta')->assertSee('Evolução do ticket médio')->assertSee('Realizado no intervalo')
+            ->assertViewHas('goalEditor.applied', fn ($goals) => (float) $goals->get('recorrencia_participacao')?->target_value === 61.0)
+            ->assertViewHas('goalEditor.goals', fn ($goals) => $goals->count() === 1);
+    }
+
+    public function test_professionals_section_shows_team_metrics_without_local_ranking_filters(): void
+    {
+        $response = $this->get('/admin/dashboard?date_from=2026-12-01&date_to=2026-12-15&unit_id=santa_quiteria');
+        $response
+            ->assertOk()->assertSee('Desempenho dos profissionais')->assertSee('Colaborador A')
+            ->assertSee('Clientes atendidos')->assertSee('Valor em ativações')
+            ->assertSee('Filtros de profissional e período')
+            ->assertSee('name="date_from"', false)->assertSee('name="date_to"', false)
+            ->assertSee('name="professional_id"', false)->assertDontSee('name="ranking_metric"', false)
+            ->assertDontSee('Filtros do ranking');
+        $html = $response->getContent();
+        $section = strpos($html, 'id="profissionais"');
+        $chart = strpos($html, '<canvas', $section);
+        $table = strpos($html, '<table', $section);
+        $this->assertNotFalse($chart);
+        $this->assertNotFalse($table);
+        $this->assertLessThan($table, $chart, 'Os gráficos devem vir antes das tabelas na seção de profissionais.');
+    }
+
     public function test_missing_day_does_not_inherit_results_from_an_overlapping_interval(): void
     {
         $this->get('/admin/dashboard?ranking_from=2026-12-14&ranking_unit=santa_quiteria')
-            ->assertOk()->assertSee('Dados indisponíveis para o recorte selecionado.')
+            ->assertOk()->assertSee('Sem valores para este período.')
             ->assertDontSee('Corte teste');
     }
 
