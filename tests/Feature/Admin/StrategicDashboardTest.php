@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\AdminGoal;
+use Carbon\CarbonImmutable;
 
 class StrategicDashboardTest extends DashboardTestCase
 {
@@ -103,6 +104,30 @@ class StrategicDashboardTest extends DashboardTestCase
 
             $this->assertSame('Média estimada por dia útil', $chart['datasets'][0]['label']);
             $this->assertSame($expectedCents, array_sum(array_filter($chart['datasets'][0]['data'], fn ($value) => $value !== null)));
+        }
+    }
+
+    public function test_required_monthly_pace_is_shown_as_gold_bars_in_daily_and_cumulative_modes(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-17 12:00:00', 'America/Fortaleza'));
+        AdminGoal::query()->create([
+            'unit_id' => 'santa_quiteria', 'period' => '2026-12', 'professional_key' => 'santa_quiteria:42',
+            'metric_key' => 'receita_meta', 'target_value' => '5000.00',
+        ]);
+
+        foreach (['daily' => 1, 'cumulative' => 2] as $mode => $requiredIndex) {
+            $response = $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15&ranking_unit=santa_quiteria&professional_id=santa_quiteria:42&performance_category=total&performance_view='.$mode)
+                ->assertOk()->assertSee('data-chart-type="bar"', false);
+
+            $document = new \DOMDocument;
+            @$document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
+            $xpath = new \DOMXPath($document);
+            $chart = json_decode($xpath->evaluate('string(//canvas[@aria-label="Gráfico de barras da evolução financeira diária e meta"]/@data-chart)'), true);
+            $required = $chart['datasets'][$requiredIndex];
+
+            $this->assertSame('bar', $required['type']);
+            $this->assertSame('#C3A369', $required['color']);
+            $this->assertNotEmpty(array_filter($required['data'], fn ($value) => $value !== null));
         }
     }
 

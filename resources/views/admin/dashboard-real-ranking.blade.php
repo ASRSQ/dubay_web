@@ -149,19 +149,19 @@
     $revenueDailyData = $dailyGoalData['chartDaily'];
     $financialChart = $performanceView === 'cumulative'
         ? ['labels' => $dailyGoalData['labels'], 'indexAxis' => 'x', 'todayIndex' => $dailyGoalData['todayIndex'], 'details' => array_map(
-            fn ($date, $state, $daily, $cumulative) => ['date' => $date, 'state' => $state, 'daily' => $daily, 'cumulative' => $cumulative, 'category' => $performanceCategoryLabel],
-            $dailyGoalData['dates'], $dailyGoalData['states'], $dailyGoalData['chartDaily'], $dailyGoalData['chartCumulative'],
+            fn ($date, $state, $daily, $cumulative, $required) => ['date' => $date, 'state' => $state, 'daily' => $daily, 'cumulative' => $cumulative, 'requiredCumulative' => $required, 'category' => $performanceCategoryLabel],
+            $dailyGoalData['dates'], $dailyGoalData['states'], $dailyGoalData['chartDaily'], $dailyGoalData['chartCumulative'], $dailyGoalData['requiredCumulative'],
         ), 'datasets' => [
             ['type' => 'bar', 'label' => $dailyGoalData['chartIsEstimated'] ? 'Acumulado estimado por dias úteis' : 'Recebimentos acumulados observados', 'color' => '#082754', 'data' => $revenueCumulativeData, 'maxBarThickness' => 38],
             ['type' => 'line', 'label' => 'Meta acumulada planejada', 'color' => '#7d8da1', 'data' => $dailyGoalData['plannedCumulative'], 'borderDash' => [6, 5], 'pointRadius' => 0],
-            ['type' => 'line', 'label' => 'Trajetória necessária', 'color' => '#c3a369', 'data' => $dailyGoalData['requiredCumulative'], 'borderDash' => [7, 4], 'pointRadius' => 0],
+            ['type' => 'bar', 'label' => 'Necessário acumulado até o fim do mês', 'color' => '#C3A369', 'data' => $dailyGoalData['requiredCumulative'], 'maxBarThickness' => 38],
         ]]
         : ['labels' => $dailyGoalData['labels'], 'indexAxis' => 'x', 'todayIndex' => $dailyGoalData['todayIndex'], 'details' => array_map(
-            fn ($date, $state, $daily) => ['date' => $date, 'state' => $state, 'daily' => $daily, 'cumulative' => null, 'category' => $performanceCategoryLabel],
-            $dailyGoalData['dates'], $dailyGoalData['states'], $dailyGoalData['chartDaily'],
+            fn ($date, $state, $daily, $required) => ['date' => $date, 'state' => $state, 'daily' => $daily, 'requiredDaily' => $required, 'cumulative' => null, 'category' => $performanceCategoryLabel],
+            $dailyGoalData['dates'], $dailyGoalData['states'], $dailyGoalData['chartDaily'], $dailyGoalData['dailyMetaLine'],
         ), 'datasets' => [
             ['type' => 'bar', 'label' => $dailyGoalData['chartIsEstimated'] ? 'Média estimada por dia útil' : 'Recebimento diário observado', 'color' => '#082754', 'data' => $revenueDailyData, 'maxBarThickness' => 38],
-            ['type' => 'line', 'label' => 'Necessário por dia de trabalho', 'color' => '#c3a369', 'data' => $dailyGoalData['dailyMetaLine'], 'borderDash' => [7, 4], 'pointRadius' => 0],
+            ['type' => 'bar', 'label' => 'A fazer por dia útil restante', 'color' => '#C3A369', 'data' => $dailyGoalData['dailyMetaLine'], 'maxBarThickness' => 38],
         ]];
 
     $ticketTargetCents = $goalSet->has('ticket_medio') ? (int) round((float) $goalSet->get('ticket_medio')->target_value * 100) : null;

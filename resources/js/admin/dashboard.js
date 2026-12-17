@@ -197,6 +197,8 @@ function renderChart(canvas) {
                         const lines = [`Data: ${detail.date}`, `Categoria: ${detail.category}`, `Estado: ${state}`];
                         if (detail.daily !== undefined && detail.daily !== null) lines.push(`No dia: ${formatValue(detail.daily)}`);
                         if (detail.cumulative !== undefined && detail.cumulative !== null) lines.push(`Acumulado: ${formatValue(detail.cumulative)}`);
+                        if (detail.requiredDaily !== undefined && detail.requiredDaily !== null) lines.push(`Necessário neste dia útil: ${formatValue(detail.requiredDaily)}`);
+                        if (detail.requiredCumulative !== undefined && detail.requiredCumulative !== null) lines.push(`Acumulado necessário até esta data: ${formatValue(detail.requiredCumulative)}`);
                         return lines;
                     },
                 },

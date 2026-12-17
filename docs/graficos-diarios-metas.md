@@ -39,7 +39,7 @@ Dias padrão: segunda a sábado. Para profissional, o cálculo usa a escala mens
 ## Interface e interação
 
 - Os gráficos são empilhados, com 360 px de altura em desktop e celular.
-- A série financeira usa barras azuis tanto na visão diária quanto na acumulada; meta planejada e esforço necessário são linhas tracejadas.
+- A série financeira usa barras azuis nas visões diária e acumulada; a meta planejada permanece como linha azul acinzentada tracejada. O esforço necessário é exibido em barras douradas: valor por dia útil restante ou acumulado necessário até o fim do mês.
 - A visão diária apresenta recebimentos observados quando disponíveis e, na ausência deles, a média estimada pelos dias úteis transcorridos.
 - A data atual marca o início da área futura em dourado suave.
 - Legendas permitem ligar/desligar séries; tooltips mostram data, categoria, estado da coleta, valor diário e acumulado quando disponíveis.
