@@ -38,6 +38,8 @@
         .dubay-content [class*="border-[#30475b]"], .dubay-content [class*="border-[#3a5264]"] { border-color: var(--dubay-line) !important; }
         .dubay-content .text-[#edc88e] { color: var(--dubay-gold-dark) !important; }
         .dubay-content .bg-[#edc88e] { background: var(--dubay-gold) !important; }
+        .dubay-kpi-scroll { width:100%; min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; }
+        .dubay-kpi-scroll > table { width:max-content; max-width:none; }
         .dubay-kpi-tile, .dubay-kpi-panel { background: var(--dubay-white); border-color: var(--dubay-line); border-radius: .45rem; box-shadow: 0 2px 8px #0827540a; }
         .dubay-overview-title { display:flex; align-items:end; justify-content:space-between; gap:1rem; margin:1.15rem 0 .7rem; }
         .dubay-overview-title p { margin:0 0 .2rem; color:var(--dubay-muted); font-size:.62rem; letter-spacing:.12em; }

@@ -86,6 +86,52 @@ final class DailyGoalChartDataTest extends TestCase
         self::assertNull($expired['requiredDailyCents']);
     }
 
+    public function test_aggregate_estimate_is_divided_over_elapsed_workdays_without_claiming_daily_receipts(): void
+    {
+        $result = DailyGoalChartData::prepare(
+            [], ['santa_quiteria'], '', 'total', '2026-12', 20000,
+            [1, 2, 3, 4, 5], CarbonImmutable::parse('2026-12-04', 'America/Fortaleza'),
+            '2026-12-01', '2026-12-20', 10001,
+        );
+
+        self::assertTrue($result['chartIsEstimated']);
+        self::assertSame(4, $result['elapsedWorkdays']);
+        self::assertSame([2501, 2500, 2500, 2500], array_slice($result['chartDaily'], 0, 4));
+        self::assertSame(10001, array_sum(array_slice($result['chartDaily'], 0, 4)));
+        self::assertSame(10001, $result['referenceCents']);
+        self::assertNull($result['actualCents']);
+        self::assertSame(9999, $result['remainingCents']);
+        self::assertSame('estimated_distribution', $result['states'][0]);
+    }
+
+    public function test_scoped_aggregate_estimate_does_not_use_unit_daily_receipts_for_a_professional(): void
+    {
+        $result = DailyGoalChartData::prepare(
+            [$this->row('2026-12-01', 80000)], ['santa_quiteria'], 'santa_quiteria:42', 'total', '2026-12', 20000,
+            [1, 2, 3, 4, 5], CarbonImmutable::parse('2026-12-04', 'America/Fortaleza'),
+            '2026-12-01', '2026-12-20', 9000,
+        );
+
+        self::assertFalse($result['scopeSupported']);
+        self::assertTrue($result['chartIsEstimated']);
+        self::assertSame(9000, $result['referenceCents']);
+        self::assertNull($result['actualDaily'][0]);
+        self::assertNotSame(80000, $result['chartDaily'][0]);
+    }
+
+    public function test_real_daily_values_are_not_replaced_by_an_aggregate_estimate(): void
+    {
+        $result = DailyGoalChartData::prepare(
+            [$this->row('2026-12-01', 2400)], ['santa_quiteria'], '', 'total', '2026-12', null,
+            [1, 2, 3, 4, 5], CarbonImmutable::parse('2026-12-04', 'America/Fortaleza'),
+            '2026-12-01', '2026-12-20', 10001,
+        );
+
+        self::assertFalse($result['chartIsEstimated']);
+        self::assertSame(2400, $result['chartDaily'][0]);
+        self::assertNull($result['chartDaily'][1]);
+    }
+
     private function row(string $date, ?int $value, string $state = 'real'): array
     {
         return [

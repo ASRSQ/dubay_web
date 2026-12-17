@@ -71,6 +71,7 @@ function renderChart(canvas) {
     const scale = canvas.dataset.chartScale || 'centavos';
     const multiDataset = Array.isArray(rows.datasets);
     const hasNumericData = multiDataset && rows.datasets.some((dataset) => dataset.data.some((value) => Number.isFinite(Number(value)) && value !== null));
+    const indexAxis = rows.indexAxis || (type === 'bar' ? 'y' : 'x');
     const formatValue = (value) => scale === 'quantidade' ? integer.format(value) : scale === 'percent' ? `${Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : money(value);
     const doughnut = type === 'doughnut';
     const line = type === 'line';
@@ -80,7 +81,7 @@ function renderChart(canvas) {
     const dailyGoalMarkers = {
         id: 'dubayDailyGoalMarkers',
         beforeDatasetsDraw(chart) {
-            if (!Number.isInteger(rows.todayIndex) || rows.todayIndex < 0 || !line) return;
+            if (!Number.isInteger(rows.todayIndex) || rows.todayIndex < 0) return;
             const x = chart.scales.x.getPixelForValue(rows.todayIndex);
             const { top, right, bottom } = chart.chartArea;
             chart.ctx.save();
@@ -89,7 +90,7 @@ function renderChart(canvas) {
             chart.ctx.restore();
         },
         afterDatasetsDraw(chart) {
-            if (!Number.isInteger(rows.todayIndex) || rows.todayIndex < 0 || !line) return;
+            if (!Number.isInteger(rows.todayIndex) || rows.todayIndex < 0) return;
             const x = chart.scales.x.getPixelForValue(rows.todayIndex);
             const { top, bottom } = chart.chartArea;
             chart.ctx.save();
@@ -119,7 +120,7 @@ function renderChart(canvas) {
     const barValueLabels = {
         id: 'dubayBarValueLabels',
         afterDatasetsDraw(chart) {
-            if (chart.config.type !== 'bar') return;
+            if (chart.config.type !== 'bar' || !rows.showBarValues) return;
             const context = chart.ctx;
             const bars = chart.getDatasetMeta(0).data;
             context.save();
@@ -142,17 +143,17 @@ function renderChart(canvas) {
         data: {
             labels: multiDataset ? rows.labels : rows.map(({ label }) => label),
             datasets: multiDataset ? rows.datasets.map((dataset) => ({
+                type: dataset.type || type,
                 label: dataset.label,
                 data: dataset.data,
-                type: dataset.type,
                 borderColor: dataset.color,
-                backgroundColor: dataset.type === 'bar' || type === 'bar' ? `${dataset.color}cc` : `${dataset.color}22`,
-                borderWidth: dataset.borderWidth ?? (line ? 2 : 1),
+                backgroundColor: (dataset.type || type) === 'bar' ? `${dataset.color}cc` : `${dataset.color}22`,
+                borderWidth: dataset.borderWidth ?? ((dataset.type || type) === 'line' ? 2 : 1),
                 borderDash: dataset.borderDash ?? [],
-                pointRadius: dataset.pointRadius ?? (line ? 3 : 0),
-                tension: line ? 0.25 : 0,
-                borderRadius: dataset.type === 'bar' || type === 'bar' ? 3 : 0,
-                maxBarThickness: dataset.type === 'bar' || type === 'bar' ? 24 : undefined,
+                pointRadius: dataset.pointRadius ?? ((dataset.type || type) === 'line' ? 3 : 0),
+                tension: (dataset.type || type) === 'line' ? 0.25 : 0,
+                borderRadius: (dataset.type || type) === 'bar' ? 3 : 0,
+                maxBarThickness: (dataset.type || type) === 'bar' ? (dataset.maxBarThickness ?? 24) : undefined,
                 spanGaps: false,
             })) : [{
                 data: rows.map(({ cents }) => cents),
@@ -171,21 +172,28 @@ function renderChart(canvas) {
             responsive: true,
             maintainAspectRatio: false,
             animation: false,
-            indexAxis: type === 'bar' ? 'y' : 'x',
-            layout: { padding: doughnut ? 7 : { right: type === 'bar' ? 88 : 0 } },
+            indexAxis,
+            layout: { padding: doughnut ? 7 : { right: indexAxis === 'y' ? 88 : 0 } },
             scales: doughnut ? {} : !hasNumericData ? { x: { display: false }, y: { display: false } } : {
-                x: line ? axis : valueAxis,
-                y: line ? valueAxis : axis,
+                x: line || indexAxis === 'x' ? axis : valueAxis,
+                y: line || indexAxis === 'x' ? valueAxis : axis,
             },
             plugins: {
-                legend: { display: (doughnut && canvas.dataset.chartLegend !== 'false') || (multiDataset && rows.datasets.length > 1), labels: { color: muted, usePointStyle: true } },
+                legend: {
+                    display: (doughnut && canvas.dataset.chartLegend !== 'false') || (multiDataset && rows.datasets.length > 1),
+                    labels: {
+                        color: muted,
+                        usePointStyle: true,
+                        filter: (item, data) => data.datasets[item.datasetIndex ?? 0]?.data?.some((value) => value !== null) ?? false,
+                    },
+                },
                 tooltip: {
                     callbacks: {
                     label: ({ raw, label, dataset }) => `${multiDataset ? `${dataset.label}: ` : doughnut ? `${label}: ` : ''}${raw === null ? 'sem dado' : formatValue(raw)}`,
                     afterBody: (items) => {
                         if (!items.length || !rows.details?.[items[0].dataIndex]) return [];
                         const detail = rows.details[items[0].dataIndex];
-                        const state = ({ real: 'coleta válida', partial: 'coleta parcial', real_parcial: 'coleta parcial', unavailable: 'fonte indisponível', indisponivel: 'fonte indisponível', no_collection: 'sem coleta', scope_unavailable: 'sem detalhe diário neste escopo', outside_selected_range: 'fora do intervalo consultado' })[detail.state] || detail.state;
+                        const state = ({ real: 'coleta válida', partial: 'coleta parcial', real_parcial: 'coleta parcial', unavailable: 'fonte indisponível', indisponivel: 'fonte indisponível', no_collection: 'sem coleta', scope_unavailable: 'sem detalhe diário neste escopo', estimated_distribution: 'média estimada distribuída; não é valor registrado nesta data', outside_selected_range: 'fora do intervalo consultado' })[detail.state] || detail.state;
                         const lines = [`Data: ${detail.date}`, `Categoria: ${detail.category}`, `Estado: ${state}`];
                         if (detail.daily !== undefined && detail.daily !== null) lines.push(`No dia: ${formatValue(detail.daily)}`);
                         if (detail.cumulative !== undefined && detail.cumulative !== null) lines.push(`Acumulado: ${formatValue(detail.cumulative)}`);

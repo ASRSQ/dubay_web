@@ -101,7 +101,7 @@
     ];
     $performanceCategory = request()->query('performance_category', 'total');
     if (! isset($performanceCategories[$performanceCategory])) $performanceCategory = 'total';
-    $performanceView = request()->query('performance_view', 'cumulative');
+    $performanceView = request()->query('performance_view', 'daily');
     if (! in_array($performanceView, ['cumulative', 'daily'], true)) $performanceView = 'cumulative';
     [$performanceCategoryLabel, $performanceGoalKey] = $performanceCategories[$performanceCategory];
     $performanceTarget = $goalSet->has($performanceGoalKey)
@@ -116,6 +116,12 @@
     $dailyUnitIds = $rankingUnit !== ''
         ? [$rankingUnit]
         : array_keys($professionalRankings['units'] ?? []);
+    $categoryAmounts = collect($professionalRankings['composition']['items'] ?? []);
+    $categoryKey = $performanceCategory === 'recorrencia' ? 'recorrencia' : $performanceCategory;
+    $categoryAmount = $performanceCategory === 'total' ? null : $categoryAmounts->firstWhere('key', $categoryKey)['cents'] ?? null;
+    $estimatedPeriodCents = $performanceCategory === 'total'
+        ? $currentRevenue
+        : (($professionalRankings['composition']['complete'] ?? false) ? $categoryAmount : null);
     $graphPeriod = $goalEditor['period'] ?? substr($professionalRankings['from'] ?? now('America/Fortaleza')->format('Y-m-d'), 0, 7);
     $defaultWeekdays = $workdaySettings['defaultWeekdays'] ?? [1, 2, 3, 4, 5, 6];
     $unitWorkdays = [];
@@ -137,32 +143,30 @@
     $dailyGoalData = \App\Http\Controllers\Admin\DailyGoalChartData::prepare(
         $dailyFinancialObservations ?? [], $dailyUnitIds, $selectedProfessional, $performanceCategory,
         $graphPeriod, $performanceTarget, array_map('intval', $workdays), $graphToday, $graphFrom, $graphTo,
+        $estimatedPeriodCents,
     );
-    $revenueCumulativeData = $dailyGoalData['actualCumulative'];
-    $revenueDailyData = $dailyGoalData['actualDaily'];
+    $revenueCumulativeData = $dailyGoalData['chartCumulative'];
+    $revenueDailyData = $dailyGoalData['chartDaily'];
     $financialChart = $performanceView === 'cumulative'
-        ? ['labels' => $dailyGoalData['labels'], 'todayIndex' => $dailyGoalData['todayIndex'], 'details' => array_map(
+        ? ['labels' => $dailyGoalData['labels'], 'indexAxis' => 'x', 'todayIndex' => $dailyGoalData['todayIndex'], 'details' => array_map(
             fn ($date, $state, $daily, $cumulative) => ['date' => $date, 'state' => $state, 'daily' => $daily, 'cumulative' => $cumulative, 'category' => $performanceCategoryLabel],
-            $dailyGoalData['dates'], $dailyGoalData['states'], $dailyGoalData['actualDaily'], $dailyGoalData['actualCumulative'],
+            $dailyGoalData['dates'], $dailyGoalData['states'], $dailyGoalData['chartDaily'], $dailyGoalData['chartCumulative'],
         ), 'datasets' => [
-            ['label' => 'Recebimentos acumulados observados', 'color' => '#082754', 'data' => $revenueCumulativeData, 'borderWidth' => 3, 'pointRadius' => 2],
-            ['label' => 'Meta acumulada planejada', 'color' => '#7d8da1', 'data' => $dailyGoalData['plannedCumulative'], 'borderDash' => [6, 5], 'pointRadius' => 0],
-            ['label' => 'Trajetória necessária', 'color' => '#c3a369', 'data' => $dailyGoalData['requiredCumulative'], 'borderDash' => [7, 4], 'pointRadius' => 0],
+            ['type' => 'bar', 'label' => $dailyGoalData['chartIsEstimated'] ? 'Acumulado estimado por dias úteis' : 'Recebimentos acumulados observados', 'color' => '#082754', 'data' => $revenueCumulativeData, 'maxBarThickness' => 38],
+            ['type' => 'line', 'label' => 'Meta acumulada planejada', 'color' => '#7d8da1', 'data' => $dailyGoalData['plannedCumulative'], 'borderDash' => [6, 5], 'pointRadius' => 0],
+            ['type' => 'line', 'label' => 'Trajetória necessária', 'color' => '#c3a369', 'data' => $dailyGoalData['requiredCumulative'], 'borderDash' => [7, 4], 'pointRadius' => 0],
         ]]
-        : ['labels' => $dailyGoalData['labels'], 'todayIndex' => $dailyGoalData['todayIndex'], 'details' => array_map(
+        : ['labels' => $dailyGoalData['labels'], 'indexAxis' => 'x', 'todayIndex' => $dailyGoalData['todayIndex'], 'details' => array_map(
             fn ($date, $state, $daily) => ['date' => $date, 'state' => $state, 'daily' => $daily, 'cumulative' => null, 'category' => $performanceCategoryLabel],
-            $dailyGoalData['dates'], $dailyGoalData['states'], $dailyGoalData['actualDaily'],
+            $dailyGoalData['dates'], $dailyGoalData['states'], $dailyGoalData['chartDaily'],
         ), 'datasets' => [
-            ['type' => 'bar', 'label' => 'Recebimentos do dia', 'color' => '#082754', 'data' => $revenueDailyData, 'pointRadius' => 0],
-            ['label' => 'Ritmo diário necessário', 'color' => '#c3a369', 'data' => $dailyGoalData['dailyMetaLine'], 'borderDash' => [7, 4], 'pointRadius' => 0],
+            ['type' => 'bar', 'label' => $dailyGoalData['chartIsEstimated'] ? 'Média estimada por dia útil' : 'Recebimento diário observado', 'color' => '#082754', 'data' => $revenueDailyData, 'maxBarThickness' => 38],
+            ['type' => 'line', 'label' => 'Necessário por dia de trabalho', 'color' => '#c3a369', 'data' => $dailyGoalData['dailyMetaLine'], 'borderDash' => [7, 4], 'pointRadius' => 0],
         ]];
 
     $ticketTargetCents = $goalSet->has('ticket_medio') ? (int) round((float) $goalSet->get('ticket_medio')->target_value * 100) : null;
     $ticketDailyContribution = null;
     if ($performanceCategory !== 'total') {
-        $categoryAmounts = collect($professionalRankings['composition']['items'] ?? []);
-        $categoryKey = $performanceCategory === 'recorrencia' ? 'recorrencia' : $performanceCategory;
-        $categoryAmount = $categoryAmounts->firstWhere('key', $categoryKey)['cents'] ?? null;
         $ticketDailyContribution = $selectedProfessional !== '' && $categoryAmount !== null && $currentClients > 0
             ? (int) round($categoryAmount / $currentClients) : null;
         $pillarClients = $goalSet->get('clientes_atendidos')?->target_value;
@@ -227,7 +231,7 @@
                 @foreach ($performanceCategories as $key => [$label])<option value="{{ $key }}" @selected($performanceCategory === $key)>{{ $label }}</option>@endforeach
             </select>
         </label>
-        <label class="min-w-0 text-sm font-medium text-[#c4d2dd]" for="performance-view">Visualização financeira
+        <label class="min-w-0 text-sm font-medium text-[#c4d2dd]" for="performance-view">Visão das barras
             <select id="performance-view" name="performance_view" class="mt-1 min-h-11 w-full rounded-lg border border-[#d3d9e2] bg-white px-3 text-[#082754]"><option value="cumulative" @selected($performanceView === 'cumulative')>Acumulada</option><option value="daily" @selected($performanceView === 'daily')>Diária</option></select>
         </label>
         <div class="flex items-end gap-3">
@@ -325,22 +329,29 @@
         @endif
             <section class="my-5 space-y-5" aria-label="Acompanhamento diário de metas">
                 <article class="w-full rounded-lg border border-[#dce2e8] bg-white p-4 shadow-sm" aria-labelledby="daily-financial-title">
-                    <div class="flex flex-wrap items-start justify-between gap-3"><div><h3 id="daily-financial-title" class="font-semibold text-[#082754]">Evolução financeira e esforço para a meta · {{ $professionalRankings['unit'] ? ($professionalRankings['units'][$professionalRankings['unit']] ?? 'unidade') : 'visão consolidada' }} · {{ $selectedProfessional !== '' ? ($professionalRankings['summary'][$selectedProfessional]['name'] ?? 'profissional') : 'unidade' }} · {{ $performanceCategoryLabel }}</h3><p class="mt-1 text-xs text-[#63738a]">Período consultado: {{ \Carbon\CarbonImmutable::parse($graphFrom)->format('d/m/Y') }} a {{ \Carbon\CarbonImmutable::parse($graphTo)->format('d/m/Y') }} · Meta: {{ \Carbon\CarbonImmutable::createFromFormat('!Y-m', $graphPeriod)->format('m/Y') }} · Recebimentos brutos AppBarber.</p></div><span class="rounded-full bg-[#f7f4ed] px-3 py-1 text-xs font-medium text-[#6f5930]">{{ $selectedProfessional !== '' ? 'Série diária individual indisponível' : ($performanceCategory === 'total' ? 'Fonte diária por unidade' : 'Pilar sem série diária') }}</span></div>
+                    <div class="flex flex-wrap items-start justify-between gap-3"><div><h3 id="daily-financial-title" class="font-semibold text-[#082754]">Evolução financeira e esforço para a meta · {{ $professionalRankings['unit'] ? ($professionalRankings['units'][$professionalRankings['unit']] ?? 'unidade') : 'visão consolidada' }} · {{ $selectedProfessional !== '' ? ($professionalRankings['summary'][$selectedProfessional]['name'] ?? 'profissional') : 'unidade' }} · {{ $performanceCategoryLabel }}</h3><p class="mt-1 text-xs text-[#63738a]">Período consultado: {{ \Carbon\CarbonImmutable::parse($graphFrom)->format('d/m/Y') }} a {{ \Carbon\CarbonImmutable::parse($graphTo)->format('d/m/Y') }} · Meta: {{ \Carbon\CarbonImmutable::createFromFormat('!Y-m', $graphPeriod)->format('m/Y') }} · Fonte diária: recebimentos brutos AppBarber, quando disponíveis.</p></div><span class="rounded-full bg-[#f7f4ed] px-3 py-1 text-xs font-medium text-[#6f5930]">{{ $dailyGoalData['chartIsEstimated'] ? 'Média diária estimada' : ($selectedProfessional !== '' ? 'Série diária individual indisponível' : ($performanceCategory === 'total' ? 'Fonte diária por unidade' : 'Pilar sem série diária')) }}</span></div>
                     <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-                        <div class="rounded-md bg-[#f5f7fa] p-3"><small class="text-xs text-[#63738a]">Receita realizada</small><strong class="mt-1 block text-[#082754]">{{ $dailyGoalData['actualCents'] === null ? 'Não validada' : 'R$ '.number_format($dailyGoalData['actualCents'] / 100, 2, ',', '.') }}</strong></div>
-                        <div class="rounded-md bg-[#f5f7fa] p-3"><small class="text-xs text-[#63738a]">Meta financeira</small><strong class="mt-1 block text-[#082754]">{{ $dailyGoalData['targetCents'] === null ? 'Não configurada' : 'R$ '.number_format($dailyGoalData['targetCents'] / 100, 2, ',', '.') }}</strong></div>
-                        <div class="rounded-md bg-[#f5f7fa] p-3"><small class="text-xs text-[#63738a]">Atingimento</small><strong class="mt-1 block text-[#082754]">{{ $dailyGoalData['actualCents'] !== null && $dailyGoalData['targetCents'] > 0 ? number_format($dailyGoalData['actualCents'] / $dailyGoalData['targetCents'] * 100, 1, ',', '.').'%' : '—' }}</strong></div>
+                        <div class="rounded-md bg-[#f5f7fa] p-3"><small class="text-xs text-[#63738a]">{{ $dailyGoalData['chartIsEstimated'] ? ($performanceCategory === 'total' ? 'Total estimado' : 'Total do ranking') : 'Recebimentos observados' }}</small><strong class="mt-1 block text-[#082754]">{{ $dailyGoalData['referenceCents'] === null ? 'Não disponível' : 'R$ '.number_format($dailyGoalData['referenceCents'] / 100, 2, ',', '.') }}</strong></div>
+                        <div class="rounded-md bg-[#f5f7fa] p-3"><small class="text-xs text-[#63738a]">{{ $performanceTargetIsEstimate ? 'Meta total estimada' : 'Meta financeira' }}</small><strong class="mt-1 block text-[#082754]">{{ $dailyGoalData['targetCents'] === null ? 'Não configurada' : 'R$ '.number_format($dailyGoalData['targetCents'] / 100, 2, ',', '.') }}</strong></div>
+                        <div class="rounded-md bg-[#f5f7fa] p-3"><small class="text-xs text-[#63738a]">{{ $dailyGoalData['chartIsEstimated'] ? 'Atingimento estimado' : 'Atingimento' }}</small><strong class="mt-1 block text-[#082754]">{{ $dailyGoalData['referenceCents'] !== null && $dailyGoalData['targetCents'] > 0 ? number_format($dailyGoalData['referenceCents'] / $dailyGoalData['targetCents'] * 100, 1, ',', '.').'%' : '—' }}</strong></div>
                         <div class="rounded-md bg-[#f5f7fa] p-3"><small class="text-xs text-[#63738a]">Saldo restante</small><strong class="mt-1 block text-[#082754]">{{ $dailyGoalData['remainingCents'] === null ? '—' : 'R$ '.number_format($dailyGoalData['remainingCents'] / 100, 2, ',', '.') }}</strong></div>
                         <div class="rounded-md bg-[#f5f7fa] p-3"><small class="text-xs text-[#63738a]">Dias de trabalho restantes</small><strong class="mt-1 block text-[#082754]">{{ $dailyGoalData['remainingWorkdays'] ?? '—' }}</strong></div>
                         <div class="rounded-md bg-[#f5f7fa] p-3"><small class="text-xs text-[#63738a]">Necessário por dia</small><strong class="mt-1 block text-[#082754]">{{ $dailyGoalData['requiredDailyCents'] === null ? '—' : 'R$ '.number_format($dailyGoalData['requiredDailyCents'] / 100, 2, ',', '.') }}</strong></div>
                     </div>
                     <p class="my-3 text-sm text-[#082754]">
-                        @if ($selectedProfessional !== '')
+                        @if ($dailyGoalData['chartIsEstimated'])
+                            O total de R$ {{ number_format(($dailyGoalData['referenceCents'] ?? 0) / 100, 2, ',', '.') }} foi dividido por {{ $dailyGoalData['elapsedWorkdays'] }} dias úteis transcorridos: média de R$ {{ number_format(($dailyGoalData['estimatedDailyAverageCents'] ?? 0) / 100, 2, ',', '.') }} por dia. É uma distribuição estimada, não uma série de valores registrados por data.
+                            @if ($dailyGoalData['goalReached']) A meta estimada foi alcançada; confirme o resultado nos recebimentos conciliados.
+                            @elseif ($dailyGoalData['requiredDailyCents'] !== null) Para alcançar a meta, são necessários R$ {{ number_format($dailyGoalData['requiredDailyCents'] / 100, 2, ',', '.') }} por dia útil restante.
+                            @endif
+                        @elseif ($selectedProfessional !== '')
                             A exportação atual não contém recebimentos diários atribuídos a profissionais; os valores da unidade não são usados como substitutos.
                         @elseif ($performanceCategory !== 'total')
                             A fonte financeira diária não discrimina os pilares. Cadastre a meta financeira deste pilar; a série só será preenchida quando houver dados diários classificados.
                         @elseif ($dailyGoalData['hasCoverageGap'])
                             Há lacunas na cobertura diária do período. O gráfico mantém os dias sem valor como lacunas e suspende o cálculo de saldo e ritmo para evitar uma projeção baseada em acumulado incompleto.
+                        @elseif ($dailyGoalData['goalReached'] && $dailyGoalData['chartIsEstimated'])
+                            A estimativa atual alcança a meta; confirme o valor nos recebimentos conciliados.
                         @elseif ($dailyGoalData['goalReached'])
                             Meta alcançada com os recebimentos observados.
                         @elseif ($dailyGoalData['requiredDailyCents'] !== null)
@@ -351,8 +362,25 @@
                             A linha dourada aparece quando houver meta financeira configurada e base diária válida.
                         @endif
                     </p>
-                    <div class="w-full" style="height:360px"><canvas role="img" aria-label="Evolução diária dos recebimentos e da meta" data-chart-type="line" data-chart-scale="centavos" data-chart="{{ Js::encode($financialChart) }}"></canvas></div>
-                    <p class="mt-2 text-xs text-[#63738a]">{{ $dailyGoalData['lastObservedDate'] ? 'Último dia com recebimento observado: '.\Carbon\CarbonImmutable::parse($dailyGoalData['lastObservedDate'])->format('d/m/Y').'.' : 'Não há recebimentos diários no recorte consultado.' }} {{ $performanceTargetIsEstimate ? 'A meta total está estimada, não conciliada.' : '' }}</p>
+                    <div class="w-full" style="height:360px"><canvas role="img" aria-label="Gráfico de barras da evolução financeira diária e meta" data-chart-type="bar" data-chart-scale="centavos" data-chart="{{ Js::encode($financialChart) }}"></canvas></div>
+                    <p class="mt-2 text-xs text-[#63738a]">
+                        @if ($dailyGoalData['chartIsEstimated'])
+                            As barras distribuem o total igualmente pelos {{ $dailyGoalData['elapsedWorkdays'] }} dias úteis transcorridos; mostram uma média estimada, não valores reais por dia.
+                            @if ($performanceCategory === 'total')
+                                O valor do período é estimado por clientes × ticket médio e não está conciliado.
+                                @if ($performanceTargetIsEstimate) A meta também é estimada por clientes-alvo × ticket médio-alvo.
+                                @elseif ($dailyGoalData['targetCents'] !== null) A meta é o valor financeiro cadastrado.
+                                @else Não há meta financeira configurada.
+                                @endif
+                            @else
+                                O total vem dos rankings AppBarber e não está conciliado.
+                            @endif
+                        @elseif ($dailyGoalData['lastObservedDate'])
+                            Último dia com recebimento observado: {{ \Carbon\CarbonImmutable::parse($dailyGoalData['lastObservedDate'])->format('d/m/Y') }}. O recebimento bruto ainda não equivale a faturamento conciliado.
+                        @else
+                            Não há valor diário nem total agregado suficiente para estimar as barras neste recorte.
+                        @endif
+                    </p>
                 </article>
 
                 <article class="w-full rounded-lg border border-[#dce2e8] bg-white p-4 shadow-sm" aria-labelledby="daily-ticket-title">

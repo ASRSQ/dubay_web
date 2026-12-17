@@ -74,6 +74,38 @@ class StrategicDashboardTest extends DashboardTestCase
                 && $ranking['history']['2026-11']['amounts']['servicos_por_cliente'] === '2.50');
     }
 
+    public function test_financial_chart_distributes_the_selected_professional_estimate_over_elapsed_workdays(): void
+    {
+        $response = $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15&ranking_unit=santa_quiteria&professional_id=santa_quiteria:42&performance_category=total&performance_view=daily')
+            ->assertOk()->assertSee('Média diária estimada')->assertSee('Total estimado')
+            ->assertSee('não uma série de valores registrados por data')
+            ->assertSee('data-chart-type="bar"', false);
+
+        $document = new \DOMDocument;
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
+        $xpath = new \DOMXPath($document);
+        $chart = json_decode($xpath->evaluate('string(//canvas[@aria-label="Gráfico de barras da evolução financeira diária e meta"]/@data-chart)'), true);
+
+        $this->assertSame('Média estimada por dia útil', $chart['datasets'][0]['label']);
+        $this->assertSame(17000, array_sum(array_filter($chart['datasets'][0]['data'], fn ($value) => $value !== null)));
+    }
+
+    public function test_pillar_chart_uses_only_the_selected_pillars_aggregate_total(): void
+    {
+        foreach (['recorrencia' => 13000, 'extras' => 0, 'produtos' => 600, 'avulsos' => 1000] as $category => $expectedCents) {
+            $response = $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15&ranking_unit=santa_quiteria&professional_id=santa_quiteria:42&performance_category='.$category.'&performance_view=daily')
+                ->assertOk()->assertSee('Total do ranking')->assertSee('O total vem dos rankings AppBarber e não está conciliado.');
+
+            $document = new \DOMDocument;
+            @$document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
+            $xpath = new \DOMXPath($document);
+            $chart = json_decode($xpath->evaluate('string(//canvas[@aria-label="Gráfico de barras da evolução financeira diária e meta"]/@data-chart)'), true);
+
+            $this->assertSame('Média estimada por dia útil', $chart['datasets'][0]['label']);
+            $this->assertSame($expectedCents, array_sum(array_filter($chart['datasets'][0]['data'], fn ($value) => $value !== null)));
+        }
+    }
+
     public function test_professional_summary_includes_all_activation_service_types_and_keeps_recurrence_label(): void
     {
         $this->get('/admin/dashboard?ranking_from=2026-12-01&ranking_to=2026-12-15&ranking_unit=santa_quiteria&professional_id=santa_quiteria:42')

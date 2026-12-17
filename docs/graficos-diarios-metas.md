@@ -12,10 +12,11 @@ O export `indicadores-reais-v1.json` fornece o indicador `I088` (recebimentos br
 
 O export de rankings traz ticket médio, clientes e composição por profissional, mas somente como totais do intervalo. Não há uma contagem diária de clientes únicos nem receita diária por barbeiro. Portanto:
 
-- Não se distribuem totais do ranking pelos dias.
+- Quando não há observações financeiras diárias no recorte, o gráfico pode distribuir o total agregado disponível igualmente pelos dias úteis transcorridos, apenas para mostrar uma média diária estimada. As barras e os tooltips identificam esse rateio; ele não representa valores reais registrados em cada data.
+- Para Total, o montante de referência é estimado por clientes atendidos × ticket médio. Para um pilar, só se usa o total do ranking quando a composição estiver completa no recorte e escopo selecionados.
 - Não se atribuem recebimentos da unidade a barbeiros.
 - Não se calcula ticket médio diário sem clientes únicos por dia.
-- No filtro de profissional ou de pilar, as séries diárias sem fonte permanecem vazias; as metas individuais continuam sendo exibidas quando configuradas.
+- No filtro de profissional, eventual estimativa vem somente dos totais daquele profissional; no filtro de pilar, vem somente da composição daquele pilar. A série I088 da unidade nunca é usada como substituta nesses escopos.
 - Dias indisponíveis e sem coleta permanecem como lacunas. Uma lacuna antes do último valor impede apresentar acumulado, saldo restante e esforço diário como se fossem completos.
 - I088 é apresentado como recebimento bruto, não como faturamento conciliado.
 
@@ -27,7 +28,8 @@ O arquivo do scraper observado nesta implementação cobre 01 a 15/12/2026 e con
 - Meta financeira explícita: valor cadastrado para receita total ou para um pilar, armazenado em `AdminGoal.target_value` como reais.
 - Participação percentual: continua armazenada nas métricas `*_participacao`, sem conversão automática em meta monetária.
 - Meta acumulada planejada: meta financeira × dias de trabalho transcorridos ÷ dias de trabalho previstos no mês.
-- Saldo restante: máximo entre zero e meta menos recebimentos acumulados completos.
+- Barras estimadas: total do recorte ÷ dias de trabalho transcorridos, com distribuição de centavos para preservar exatamente o total. Essa projeção uniforme nunca é rotulada como coleta diária real.
+- Saldo restante: máximo entre zero e meta menos o valor diário observado completo ou, quando não há dados diários, o total estimado agregado.
 - Receita diária necessária: saldo restante ÷ dias de trabalho a partir da data atual, incluindo hoje se estiver configurado como dia de trabalho.
 - Ticket médio por período: ranking agregado informado pelo AppBarber. A linha diária e a linha acumulada ficam indisponíveis até recebermos receita diária e clientes únicos diários.
 - Contribuição de categoria ao ticket geral: no filtro individual, valor agregado da categoria ÷ clientes atendidos daquele profissional; não representa ticket exclusivo dos compradores da categoria. A visão de unidade não publica essa contribuição porque a fonte não permite deduplicar clientes entre profissionais.
@@ -37,8 +39,8 @@ Dias padrão: segunda a sábado. Para profissional, o cálculo usa a escala mens
 ## Interface e interação
 
 - Os gráficos são empilhados, com 360 px de altura em desktop e celular.
-- A série financeira acumulada usa azul; a meta planejada usa azul acinzentado tracejado; o esforço necessário usa dourado tracejado.
-- A visualização diária troca a linha de recebimentos por barras e apresenta o ritmo diário como linha.
+- A série financeira usa barras azuis tanto na visão diária quanto na acumulada; meta planejada e esforço necessário são linhas tracejadas.
+- A visão diária apresenta recebimentos observados quando disponíveis e, na ausência deles, a média estimada pelos dias úteis transcorridos.
 - A data atual marca o início da área futura em dourado suave.
 - Legendas permitem ligar/desligar séries; tooltips mostram data, categoria, estado da coleta, valor diário e acumulado quando disponíveis.
 - O gráfico de ticket mostra a meta horizontal quando cadastrada. Sem série diária, exibe uma mensagem de ausência de fonte em vez de uma escala fictícia.

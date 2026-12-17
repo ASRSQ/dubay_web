@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use Carbon\CarbonImmutable;
 
-/** Daily chart series sourced only from dated financial observations and configured goals. */
+/** Daily chart series sourced from dated observations, scoped aggregate estimates, and configured goals. */
 final class DailyGoalChartData
 {
     public static function prepare(
@@ -18,6 +18,7 @@ final class DailyGoalChartData
         CarbonImmutable $today,
         ?string $rangeFrom = null,
         ?string $rangeTo = null,
+        ?int $estimatedPeriodCents = null,
     ): array {
         $start = CarbonImmutable::createFromFormat('!Y-m-d', $period.'-01', 'America/Fortaleza');
         $end = $start->endOfMonth();
@@ -112,6 +113,35 @@ final class DailyGoalChartData
         }
 
         $workDates = array_values(array_filter($workDates, fn (string $date) => $date <= $end->toDateString()));
+        $hasObservedDaily = $scopeSupported && in_array(true, array_map(fn ($value) => $value !== null, $actualDaily), true);
+        $elapsedWorkDates = array_values(array_filter($workDates, fn (string $date) =>
+            $date >= $from && $date <= min($to, $today->toDateString())));
+        $estimatedDaily = array_fill(0, count($dates), null);
+        $chartIsEstimated = false;
+        $estimatedDate = null;
+        if (! $hasObservedDaily && $estimatedPeriodCents !== null && $elapsedWorkDates !== []) {
+            $chartIsEstimated = true;
+            $estimatedDate = end($elapsedWorkDates);
+            $perWorkday = intdiv(max(0, $estimatedPeriodCents), count($elapsedWorkDates));
+            $extraCents = max(0, $estimatedPeriodCents) % count($elapsedWorkDates);
+            foreach ($elapsedWorkDates as $index => $date) {
+                $estimatedDaily[array_search($date, $dates, true)] = $perWorkday + ($index < $extraCents ? 1 : 0);
+            }
+        }
+        $chartDaily = $hasObservedDaily ? $daily : $estimatedDaily;
+        $chartCumulative = $actualCumulative;
+        $chartStates = $collectionStates;
+        if ($chartIsEstimated) {
+            $chartCumulative = array_fill(0, count($dates), null);
+            $runningEstimate = 0;
+            foreach ($dates as $index => $date) {
+                if ($date < $from) continue;
+                if ($date > $estimatedDate) break;
+                if ($estimatedDaily[$index] !== null) $runningEstimate += $estimatedDaily[$index];
+                $chartCumulative[$index] = $runningEstimate;
+                if ($estimatedDaily[$index] !== null) $chartStates[$date] = 'estimated_distribution';
+            }
+        }
         $planned = [];
         $required = [];
         $workCount = count($workDates);
@@ -125,9 +155,11 @@ final class DailyGoalChartData
                 }
             }
         }
-        $knownAt = $hasCoverageGap ? $lastCumulativeDate : $lastObserved;
+        $knownAt = $hasCoverageGap ? $lastCumulativeDate : ($lastObserved ?? $estimatedDate);
         $actualAtKnown = 0;
-        if ($knownAt !== null) {
+        if ($chartIsEstimated) {
+            $actualAtKnown = max(0, $estimatedPeriodCents ?? 0);
+        } elseif ($knownAt !== null) {
             foreach ($dates as $index => $date) {
                 if ($date > $knownAt) break;
                 if ($actualCumulative[$index] !== null) $actualAtKnown = $actualCumulative[$index];
@@ -136,7 +168,7 @@ final class DailyGoalChartData
         $requiredWorkDates = array_values(array_filter($workDates, fn (string $date) =>
             $date >= $today->toDateString()));
         $remainingWorkdays = count($requiredWorkDates);
-        $remainingCents = $targetCents === null || $hasCoverageGap ? null : max(0, $targetCents - $actualAtKnown);
+        $remainingCents = $targetCents === null || ($hasCoverageGap && ! $chartIsEstimated) ? null : max(0, $targetCents - $actualAtKnown);
         $requiredDailyCents = $remainingCents !== null && $remainingWorkdays > 0 ? (int) ceil($remainingCents / $remainingWorkdays) : null;
         $goalReached = $targetCents !== null && ! $hasCoverageGap && $actualAtKnown >= $targetCents;
 
@@ -153,26 +185,34 @@ final class DailyGoalChartData
             }
         }
 
-        $displayActual = $scopeSupported && $knownAt !== null && ! $hasCoverageGap;
+        $displayActual = $scopeSupported && $lastObserved !== null && ! $hasCoverageGap;
+        $referenceCents = $displayActual ? $actualAtKnown : ($chartIsEstimated ? max(0, $estimatedPeriodCents ?? 0) : null);
         return [
             'labels' => array_map(fn (string $date) => CarbonImmutable::parse($date)->format('d/m'), $dates),
             'dates' => $dates,
             'actualDaily' => $daily,
             'actualCumulative' => $actualCumulative,
+            'chartDaily' => $chartDaily,
+            'chartCumulative' => $chartCumulative,
+            'chartIsEstimated' => $chartIsEstimated,
+            'estimatedDailyAverageCents' => $chartIsEstimated && $elapsedWorkDates !== []
+                ? (int) round(max(0, $estimatedPeriodCents ?? 0) / count($elapsedWorkDates)) : null,
+            'elapsedWorkdays' => count($elapsedWorkDates),
             'plannedCumulative' => $planned,
             'requiredCumulative' => $required,
-            'states' => array_values($collectionStates),
+            'states' => array_values($chartStates),
             'scopeSupported' => $scopeSupported,
             'hasActual' => $displayActual,
             'lastObservedDate' => $lastObserved,
             'lastCumulativeDate' => $lastCumulativeDate,
             'hasCoverageGap' => $hasCoverageGap,
             'actualCents' => $displayActual ? $actualAtKnown : null,
+            'referenceCents' => $referenceCents,
             'targetCents' => $targetCents,
-            'remainingCents' => $scopeSupported ? $remainingCents : null,
+            'remainingCents' => $scopeSupported || $chartIsEstimated ? $remainingCents : null,
             'remainingWorkdays' => $remainingWorkdays,
-            'requiredDailyCents' => $scopeSupported ? $requiredDailyCents : null,
-            'goalReached' => $scopeSupported && $goalReached,
+            'requiredDailyCents' => $scopeSupported || $chartIsEstimated ? $requiredDailyCents : null,
+            'goalReached' => ($scopeSupported || $chartIsEstimated) && $goalReached,
             'plannedWorkdays' => $workCount,
             'hasTarget' => $targetCents !== null,
             'todayIndex' => array_search($today->toDateString(), $dates, true),
