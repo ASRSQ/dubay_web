@@ -237,9 +237,14 @@ document.querySelectorAll('[data-composition-pillar]').forEach((button) => {
 const meeting = document.querySelector('[data-meeting-toggle]');
 meeting?.addEventListener('click', () => {
     const active = document.body.dataset.meeting !== 'true';
+    if (active) {
+        document.querySelector('[data-dashboard-tabs] a[href="#visao-geral"]')?.click();
+    }
     document.body.dataset.meeting = String(active);
     meeting.setAttribute('aria-pressed', String(active));
-    meeting.textContent = active ? 'Sair do modo reunião' : 'Modo reunião';
+    meeting.setAttribute('aria-label', active ? 'Sair do modo reunião' : 'Ativar modo reunião');
+    meeting.title = active ? 'Sair do modo reunião' : 'Ativar modo reunião';
+    meeting.textContent = active ? 'Sair' : 'Modo reunião';
 });
 
 const goalMetric = document.querySelector('#goal-metric');

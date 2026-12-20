@@ -136,8 +136,11 @@
         .dubay-dashboard-tabs a { color:var(--dubay-blue) !important; }
         .dubay-presentation-actions { display:flex; justify-content:flex-end; gap:.5rem; margin:.8rem 0 0; }
         .dubay-presentation-actions button { padding:.55rem .8rem; border:1px solid var(--dubay-blue); border-radius:.35rem; color:var(--dubay-blue); background:white; font-size:.8rem; }
-        body[data-meeting="true"] .dubay-sidebar, body[data-meeting="true"] .dubay-presentation-actions, body[data-meeting="true"] [data-dashboard-tabs], body[data-meeting="true"] .dubay-strategic-filters { display:none !important; }
-        body[data-meeting="true"] .dubay-content { max-width:100rem; padding:2rem 4vw; }
+        body[data-meeting="true"] .dubay-sidebar, body[data-meeting="true"] [data-dashboard-tabs], body[data-meeting="true"] .dubay-strategic-filters { display:none !important; }
+        body[data-meeting="true"] .dubay-shell { grid-template-columns:minmax(0,1fr); }
+        body[data-meeting="true"] .dubay-content { grid-column:1 / -1; width:100%; max-width:100rem; margin-inline:auto; padding:2rem clamp(1rem,4vw,4rem); }
+        body[data-meeting="true"] .dubay-presentation-actions { position:fixed; right:.65rem; bottom:.65rem; z-index:1000; margin:0; }
+        body[data-meeting="true"] .dubay-presentation-actions button { min-height:0; padding:.22rem .48rem; color:white; background:var(--dubay-blue); border-color:var(--dubay-blue); border-radius:.25rem; box-shadow:0 1px 4px #061c3c20; font-size:.65rem; line-height:1.2; }
         body[data-meeting="true"] .dubay-executive-hero { min-height:34vh; }
         body[data-meeting="true"] .dubay-executive-pulse dd { font-size:clamp(1.5rem,3vw,2.4rem); }
         body[data-meeting="true"] .dubay-executive-section { break-inside:avoid; margin-top:3rem; }
