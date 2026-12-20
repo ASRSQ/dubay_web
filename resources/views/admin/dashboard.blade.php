@@ -282,6 +282,8 @@
         </header>
 
         <div class="dubay-presentation-actions">
+            <form action="{{ route('users') }}"><button>Usuários</button></form>
+            <form method="post" action="{{ route('logout') }}">@csrf<button>Sair</button></form>
             <button type="button" data-meeting-toggle aria-pressed="false">Modo reunião</button>
             
         </div>

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
@@ -15,6 +16,8 @@ abstract class DashboardTestCase extends TestCase
     {
         parent::setUp();
         $this->artisan('migrate:fresh', ['--force' => true]);
+        config(['dubay.homologation_admin_email' => 'admin@dubay.test']);
+        $this->actingAs(User::factory()->create(['email' => 'admin@dubay.test']));
     }
 
     public function createApplication(): Application

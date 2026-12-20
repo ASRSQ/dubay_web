@@ -4,7 +4,11 @@ function scrollBehavior() {
 
 export function setupDashboardTabs(onActivate) {
     const list = document.querySelector('[data-dashboard-tabs]');
-    const tabs = [...list.querySelectorAll('a[href^="#"]')];
+    const tabs = [...list.querySelectorAll('a[href^="#"]')].filter((tab) => {
+        const available = Boolean(document.getElementById(tab.hash.slice(1)));
+        tab.parentElement.hidden = !available;
+        return available;
+    });
     const panels = tabs.map((tab) => document.getElementById(tab.hash.slice(1)));
     const form = document.querySelector('[data-dashboard-filters]');
     const clear = form?.querySelector('[data-clear-filters]');

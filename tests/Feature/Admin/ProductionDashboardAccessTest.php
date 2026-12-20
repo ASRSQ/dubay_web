@@ -40,20 +40,21 @@ class ProductionDashboardAccessTest extends TestCase
         return $app;
     }
 
-    public function test_production_routes_require_https_basic_auth_and_the_configured_admin(): void
+    public function test_production_routes_require_https_session_and_the_configured_admin(): void
     {
         User::factory()->create(['email' => 'admin@dubay.test', 'password' => 'test-password']);
         User::factory()->create(['email' => 'other@dubay.test', 'password' => 'test-password']);
 
         foreach ([self::DASHBOARD, self::DIAGNOSTICS] as $route) {
             $this->get(str_replace('https:', 'http:', $route))->assertNotFound();
-            $this->get($route)->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Basic');
-            $this->withBasicAuth('admin@dubay.test', 'incorrect')->get($route)->assertUnauthorized();
-            $this->withBasicAuth('other@dubay.test', 'test-password')->get($route)->assertForbidden();
-            $this->withBasicAuth('admin@dubay.test', 'test-password')->get($route)->assertOk()
+            $this->get($route)->assertRedirectToRoute('login')->assertHeaderMissing('WWW-Authenticate');
+            $this->withBasicAuth('admin@dubay.test', 'incorrect')->get($route)->assertRedirectToRoute('login');
+            $this->actingAs(User::whereEmail('other@dubay.test')->firstOrFail())->get($route)->assertForbidden();
+            $this->actingAs(User::whereEmail('admin@dubay.test')->firstOrFail())->get($route)->assertOk()
                 ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('X-RateLimit-Limit', '60')
                 ->assertDontSee('Dados simulados');
             $this->flushHeaders();
+            auth()->logout();
         }
     }
 
@@ -73,7 +74,7 @@ class ProductionDashboardAccessTest extends TestCase
         User::factory()->create(['email' => 'admin@dubay.test', 'password' => 'test-password']);
         $this->travelTo(CarbonImmutable::parse('2026-12-03T14:00:00-03:00'));
 
-        $this->withBasicAuth('admin@dubay.test', 'test-password')->get(self::DIAGNOSTICS)->assertOk()
+        $this->actingAs(User::whereEmail('admin@dubay.test')->firstOrFail())->get(self::DIAGNOSTICS)->assertOk()
             ->assertViewHas('latest', '2026-12-03T09:00:00-03:00')
             ->assertViewHas('delayed', true)->assertSee('R$ 0,00')->assertSee('R$ 92.233.720.368.547.758,07')
             ->assertSee('sem novo valor confirmado nas últimas quatro horas')
@@ -95,17 +96,17 @@ class ProductionDashboardAccessTest extends TestCase
             'target_value' => '50',
         ];
 
-        $this->withBasicAuth('admin@dubay.test', 'test-password')
+        $this->actingAs(User::whereEmail('admin@dubay.test')->firstOrFail())
             ->from(self::DASHBOARD.'?goal_period=2026-12&goal_unit=santa_quiteria')
             ->post('https://localhost/admin/metas', array_replace($payload, ['target_value' => '120']))
             ->assertSessionHasErrors('target_value');
         $this->assertDatabaseCount('admin_goals', 0);
 
-        $this->withBasicAuth('admin@dubay.test', 'test-password')->post('https://localhost/admin/metas', $payload)
+        $this->actingAs(User::whereEmail('admin@dubay.test')->firstOrFail())->post('https://localhost/admin/metas', $payload)
             ->assertRedirectContains('goal_period=2026-12');
         $this->assertDatabaseHas('admin_goals', ['unit_id' => 'santa_quiteria', 'period' => '2026-12', 'metric_key' => 'recorrencia_participacao', 'target_value' => '50.00']);
 
-        $this->withBasicAuth('admin@dubay.test', 'test-password')
+        $this->actingAs(User::whereEmail('admin@dubay.test')->firstOrFail())
             ->from(self::DASHBOARD.'?goal_period=2026-12&goal_unit=santa_quiteria')
             ->post('https://localhost/admin/metas', array_replace($payload, ['metric_key' => 'extras_participacao', 'target_value' => '60']))
             ->assertSessionHasErrors('target_value');
@@ -124,10 +125,10 @@ class ProductionDashboardAccessTest extends TestCase
     public function test_goals_are_protected_and_their_section_is_available_to_the_admin(): void
     {
         $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
-        $this->post('https://localhost/admin/metas', [])->assertUnauthorized();
+        $this->post('https://localhost/admin/metas', [])->assertRedirectToRoute('login');
         User::factory()->create(['email' => 'admin@dubay.test', 'password' => 'test-password']);
 
-        $this->withBasicAuth('admin@dubay.test', 'test-password')->get(self::DASHBOARD)
+        $this->actingAs(User::whereEmail('admin@dubay.test')->firstOrFail())->get(self::DASHBOARD)
             ->assertOk()->assertSee('id="metas"', false)->assertSee('Metas da Dubay')
             ->assertSee('Salvar meta')->assertSee('Todas as unidades');
     }
@@ -135,7 +136,7 @@ class ProductionDashboardAccessTest extends TestCase
     public function test_rate_limit_applies_to_the_production_routes(): void
     {
         foreach (range(1, 60) as $attempt) {
-            $this->get(self::DASHBOARD)->assertUnauthorized();
+            $this->get(self::DASHBOARD)->assertRedirectToRoute('login');
         }
 
         $this->get(self::DIAGNOSTICS)->assertTooManyRequests();
