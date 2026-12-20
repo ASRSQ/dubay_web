@@ -144,4 +144,19 @@ class HomologationAccessTest extends TestCase
         $this->assertDatabaseCount('users', 1);
         $this->assertTrue(auth()->validate(['email' => 'admin@dubay.test', 'password' => $password]));
     }
+
+    public function test_secondary_admin_is_server_managed(): void
+    {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
+        $primary = User::factory()->create(['email' => 'admin@dubay.test']);
+        $secondary = User::factory()->create(['dashboard_access' => ['role' => 'admin']]);
+        $this->actingAs($secondary)->get('/admin/dashboard')->assertOk();
+        $this->get('/admin/usuarios')->assertOk();
+        $this->post('/admin/usuarios', ['id' => $primary->id, 'role' => 'disabled'])->assertForbidden();
+        $this->actingAs($primary)->get('/admin/dashboard')->assertOk();
+        $this->post('/admin/usuarios', ['id' => $secondary->id, 'role' => 'disabled'])->assertForbidden();
+        $other = User::factory()->create();
+        $this->post('/admin/usuarios', ['id' => $other->id, 'role' => 'admin'])->assertSessionHasErrors('role');
+        $this->actingAs($other->refresh())->get('/admin/dashboard')->assertForbidden();
+    }
 }

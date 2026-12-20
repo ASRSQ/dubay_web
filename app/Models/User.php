@@ -52,7 +52,8 @@ class User extends Authenticatable
     {
         $email = config(app()->environment('production') ? 'dubay.production_admin_email' : 'dubay.homologation_admin_email');
 
-        return $email && $this->email === $email;
+        return ($email && $this->email === $email)
+            || ($this->dashboard_access['role'] ?? null) === 'admin';
     }
 
     public function dashboardRoute(): ?string
